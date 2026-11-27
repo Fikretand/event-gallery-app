@@ -30,11 +30,34 @@ function detectLocale(request: NextRequest): Locale {
   return primaryLocale;
 }
 
+/** True for a request for a file (an image, a font, robots.txt): never a page. */
+function isFileRequest(pathname: string): boolean {
+  if (pathname.startsWith("/_next/")) return true;
+  const last = pathname.split("/").pop() ?? "";
+  return last.includes(".");
+}
+
+/**
+ * How long the session refresh may take before the page is served without
+ * it. Supabase Auth answers in ~10 ms when healthy; on 2026-11-27 it took
+ * 15-29 s under a burst, and every request waited, so the whole site returned
+ * 504 MIDDLEWARE_INVOCATION_TIMEOUT for a signed-in visitor. A page served
+ * without the refresh still works: pages and actions check the user again.
+ */
+const SESSION_REFRESH_TIMEOUT_MS = 3000;
+
+/** True when the visitor carries a Supabase session cookie at all. */
+function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"));
+}
+
 /** Run Supabase session refresh and return the response. */
 async function refreshSupabaseSession(request: NextRequest): Promise<NextResponse> {
   if (!hasSupabase || !env.supabaseUrl || !env.supabaseAnonKey) {
     return NextResponse.next();
   }
+  // Nobody signed in: nothing to refresh, and no call to Supabase.
+  if (!hasSessionCookie(request)) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
 
@@ -53,7 +76,18 @@ async function refreshSupabaseSession(request: NextRequest): Promise<NextRespons
     },
   });
 
-  await supabase.auth.getUser();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = await Promise.race([
+    supabase.auth.getUser().then(() => false, () => false),
+    new Promise<true>((resolve) => {
+      timer = setTimeout(() => resolve(true), SESSION_REFRESH_TIMEOUT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (timedOut) {
+    console.warn("[middleware] session refresh timed out", { path: request.nextUrl.pathname });
+    return NextResponse.next({ request });
+  }
   return response;
 }
 
@@ -62,7 +96,12 @@ async function refreshSupabaseSession(request: NextRequest): Promise<NextRespons
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Skip API routes, auth callbacks, _next, and static files
+  // Files (images, fonts, robots.txt) need neither a locale nor a session:
+  // refreshing the session for each of a page's 30 images is what flooded
+  // Supabase Auth on 2026-11-27.
+  if (isFileRequest(pathname)) return NextResponse.next();
+
+  // API routes and auth callbacks: no locale redirect, session refreshed.
   if (shouldSkipLocale(pathname)) {
     return refreshSupabaseSession(request);
   }
@@ -130,6 +169,6 @@ export const config = {
      *                   Apple Pay's domain association: a locale redirect
      *                   there fails their verification)
      */
-    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/|.*\\.(?:webp|avif|png|jpe?g|gif|svg|ico|woff2?|ttf|mp4|webm)$).*)",
   ],
 };

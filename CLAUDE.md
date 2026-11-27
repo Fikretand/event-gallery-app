@@ -852,6 +852,19 @@ src/
 
 Newest first — useful for picking back up.
 
+- **504 MIDDLEWARE_INVOCATION_TIMEOUT (2026-11-27).** A signed-in visitor got
+  504 on every page for ~2 minutes. The middleware called
+  `supabase.auth.getUser()` on every request, images included (one landing
+  load = ~30 calls), with no time limit; after an idle evening Supabase Auth
+  (free tier) answered `/user` in 15-29 s ("unable to fetch records: context
+  deadline exceeded"), so each call outlived Vercel's 25 s. Anonymous visitors
+  were never affected (no session cookie, no call). Now: files (`.webp`,
+  fonts, `/_next/…`) skip the middleware via the matcher and an early return,
+  the refresh runs only with an `sb-…-auth-token` cookie, and it gives up
+  after 3 s (`SESSION_REFRESH_TIMEOUT_MS`, logged as `[middleware] session
+  refresh timed out`) and serves the page; pages and actions check the user
+  themselves. Supabase Pro (§5.3) removes the small-instance squeeze.
+
 - **Offer by account, after-trial offer, password field (2026-11-18).** See
   §3 "Lead offer". Password fields (signup, login, reset, change) are
   `PasswordInput`: a "Prikaži/Sakrij" button inside the field that never
