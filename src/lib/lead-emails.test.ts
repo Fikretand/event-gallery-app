@@ -102,3 +102,29 @@ describe("formatEmailDate", () => {
     expect(formatEmailDate("2026-12-17T09:00:00Z", "en")).toBe("17 December 2026");
   });
 });
+
+describe("guide leads' code emails", () => {
+  it("speak of the wedding and the promised gift, not of signing up", async () => {
+    const { renderLeadEmail } = await import("./lead-emails");
+    const input = {
+      locale: "bs" as const,
+      offerType: "guide" as const,
+      code: "CONF-ABCD-2345",
+      email: "a@b.ba",
+      account: "none" as const,
+      priceBam: 69,
+      fullPriceBam: 79,
+      finalPriceBam: 64,
+      expiresAt: "2027-06-16T10:00:00Z",
+      daysLeft: 61,
+      redeemUrl: "https://x.test/r",
+      unsubscribeUrl: "https://x.test/u",
+      siteUrl: "https://x.test",
+    };
+    const welcome = renderLeadEmail("welcome", input);
+    expect(welcome.subject).toContain("vjenčanje");
+    expect(welcome.text).not.toContain("Hvala što ste se javili");
+    expect(renderLeadEmail("welcome", { ...input, offerType: "lead" }).text).toContain("Hvala što ste se javili");
+    expect(renderLeadEmail("reminder", input).text).toContain("QR kartice za stolove");
+  });
+});
