@@ -13,10 +13,10 @@ const base: GuideEmailInput = {
 };
 
 describe("guide emails", () => {
-  it("delivers the PDF with the web version and an unsubscribe link", () => {
+  it("delivers the PDF and an unsubscribe link, without the half-locked web page", () => {
     const e = renderGuideEmail("guide", base);
     expect(e.ctaUrl).toBe(base.pdfUrl);
-    expect(e.html).toContain(base.guideUrl);
+    expect(e.html).not.toContain(base.guideUrl);
     expect(e.html).toContain(base.unsubscribeUrl);
     expect(e.text).toContain(base.pdfUrl);
   });
@@ -31,8 +31,11 @@ describe("guide emails", () => {
     expect(other.text).not.toContain("najviše šest");
   });
 
-  it("links the first tip to the PDF and the second one to a free trial", () => {
-    expect(renderGuideEmail("nurture1", base).ctaUrl).toBe(base.pdfUrl);
+  it("gives new value in the tips instead of sending her back to the PDF", () => {
+    const tip = renderGuideEmail("nurture1", base);
+    expect(tip.ctaUrl).toBeNull();
+    expect(tip.html).not.toContain(base.pdfUrl);
+    expect(tip.text).toContain("A lista");
     expect(renderGuideEmail("nurture2", base).ctaUrl).toBe(base.trialUrl);
   });
 

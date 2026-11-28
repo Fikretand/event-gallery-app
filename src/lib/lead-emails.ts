@@ -215,14 +215,22 @@ function copyFor(kind: LeadEmailKind, i: LeadEmailInput): Copy {
         };
   }
 
+  // Guide leads get the code weeks or months after signing up, as the gift the
+  // guide promised, so its first lines speak of the wedding, not of signing up.
+  const guide = i.offerType === "guide";
+
   if (bs) {
     if (kind === "welcome") {
       return {
-        subject: `Vaš kod za popust: ${price} umjesto ${full}`,
-        preheader: `Galerija za vaš događaj za ${price}. Kod vrijedi do ${date}`,
-        heading: "Evo vašeg koda za popust",
+        subject: guide ? `Obećani poklon za vaše vjenčanje: ${price} umjesto ${full}` : `Vaš kod za popust: ${price} umjesto ${full}`,
+        preheader: guide
+          ? `Galerija za slike gostiju s vašeg vjenčanja za ${price}. Kod vrijedi do ${date}`
+          : `Galerija za vaš događaj za ${price}. Kod vrijedi do ${date}`,
+        heading: guide ? "Poklon za vaše vjenčanje" : "Evo vašeg koda za popust",
         before: [
-          `Hvala što ste se javili. Uz ovaj kod Confetti galerija za jedan događaj košta ${price} umjesto ${full}.`,
+          guide
+            ? `Vjenčanje se bliži, pa evo poklona koji smo obećali uz vodič. Uz ovaj kod Confetti galerija za slike gostiju košta ${price} umjesto ${full}.`
+            : `Hvala što ste se javili. Uz ovaj kod Confetti galerija za jedan događaj košta ${price} umjesto ${full}.`,
           // A Bosnian date already ends in a full stop (17. 12. 2026.).
           `Kod vrijedi do ${date}`,
           ...(how.intro ? [how.intro] : []),
@@ -242,7 +250,9 @@ function copyFor(kind: LeadEmailKind, i: LeadEmailInput): Copy {
         preheader: `Kod ${i.code}: galerija za ${price} umjesto ${full}`,
         heading: "Vaš kod još niste iskoristili",
         before: [
-          `Primijetili smo da kod ${i.code} još nije iskorišten. Uz njega galerija za vaš događaj i dalje košta ${price} umjesto ${full}.`,
+          guide
+            ? `Do vjenčanja je još oko mjesec dana, pravo vrijeme da pripremite QR kartice za stolove. Kod ${i.code} još nije iskorišten: uz njega galerija i dalje košta ${price} umjesto ${full}.`
+            : `Primijetili smo da kod ${i.code} još nije iskorišten. Uz njega galerija za vaš događaj i dalje košta ${price} umjesto ${full}.`,
           `Kod vrijedi još ${days}, do ${date}`,
         ],
         steps: [],

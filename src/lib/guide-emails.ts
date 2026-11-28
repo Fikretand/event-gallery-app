@@ -6,8 +6,8 @@ import type { Locale } from "@/lib/i18n/index";
  * emails it shares with /popust (lead-emails.ts):
  *
  * - "guide":    the PDF and the web version, at once, to everyone who asked
- * - "nurture1": a tip from the "wedding day" chapter, day 2
- * - "nurture2": the group-chat problem and a free trial, day 6
+ * - "nurture1": day 2, a guest-list method the guide does not have, no button
+ * - "nurture2": day 6, five moments the photographer misses, then a free trial
  *
  * The two tips go only to people who ticked the separate marketing box. Pure
  * like lead-emails.ts, so a test reads exactly what a person gets.
@@ -31,7 +31,7 @@ export type GuideEmailInput = {
   siteUrl: string;
 };
 
-export type GuideEmail = { subject: string; preheader: string; paragraphs: string[]; cta: string; ctaUrl: string; html: string; text: string };
+export type GuideEmail = { subject: string; preheader: string; paragraphs: string[]; cta: string | null; ctaUrl: string | null; html: string; text: string };
 
 type Copy = {
   subject: string;
@@ -39,8 +39,11 @@ type Copy = {
   heading: string;
   paragraphs: string[];
   list?: string[];
-  cta: string;
-  ctaUrl: string;
+  /** Between the list and the button. */
+  afterList?: string[];
+  /** A tip that only gives something has no button. */
+  cta?: string;
+  ctaUrl?: string;
   secondary?: { label: string; url: string };
   /** Below the button. */
   after?: string[];
@@ -80,7 +83,6 @@ function copyFor(kind: GuideEmailKind, i: GuideEmailInput): Copy {
           ],
           cta: "Preuzmi vodič (PDF)",
           ctaUrl: i.pdfUrl,
-          secondary: { label: "Ili ga čitajte na webu", url: i.guideUrl },
           after: i.marketing
             ? ["U narednih nekoliko dana stižu vam još dva kratka savjeta, a pred vjenčanje i poklon od Confettija."]
             : [],
@@ -100,75 +102,96 @@ function copyFor(kind: GuideEmailKind, i: GuideEmailInput): Copy {
           ],
           cta: "Download the guide (PDF)",
           ctaUrl: i.pdfUrl,
-          secondary: { label: "Or read it on the web", url: i.guideUrl },
           after: i.marketing ? ["Over the next few days two short tips follow, and before the wedding a gift from Confetti."] : [],
           footer,
         };
   }
 
+  // The tips bring something the guide does not have: she already read it,
+  // so sending her back to the PDF would be no value at all.
   if (kind === "nurture1") {
     return bs
       ? {
-          subject: "Zašto satnicu svadbe nikad ne planirati u minutu",
-          preheader: "Tri mjesta gdje pola sata rezerve spašava cijeli dan",
-          heading: "Pola sata rezerve",
+          subject: "Lista gostiju bez svađe: metoda A, B, C",
+          preheader: "Kako doći do broja gostiju koji odgovara i budžetu i porodici",
+          heading: "Lista gostiju bez svađe",
           paragraphs: [
-            "Kašnjenje od pola sata i više je normalno na svadbama kod nas. Plan koji računa na to opušta sve, a plan bez rezerve stvara stres od prvog sata.",
-            "Ostavite po trideset minuta na tri mjesta:",
+            "Broj gostiju je najveća stavka budžeta, a lista je najčešći razlog prve svađe. Ovo je metoda s kojom lista prođe mirno:",
           ],
           list: [
-            "ujutro, između šminke i oblačenja – haljina se veže duže nego što mislite",
-            "prije polaska svatova – neko uvijek kasni, nešto se uvijek zaboravi",
-            "između obreda i ulaska u salu – tada nastaju najbolje slike",
+            "A lista: oni bez kojih svadbe nema – porodica, kumovi, najbliži prijatelji. Pišete je zajedno, i to prvu.",
+            "B lista: oni koje biste voljeli vidjeti – dalja rodbina, kolege, prijatelji roditelja. Ulaze ako budžet dozvoli.",
+            "C lista: oni koje zovete iz obaveze. Ako ih je više nego na B listi, vrijeme je za razgovor s roditeljima.",
+            "Pratnja: dobijaju je parovi i oni koji na svadbi ne poznaju nikoga drugog.",
+            "Djeca: odlučite jednom, za sve, i napišite to u pozivnici.",
           ],
-          cta: "Otvori plan dana u vodiču",
-          ctaUrl: i.pdfUrl,
+          afterList: [
+            "Kad imate A i B listu, pomnožite broj s cijenom po osobi iz vodiča i odmah vidite gdje vam je granica.",
+            "Za par dana: pet trenutaka sa svadbe koje vaš fotograf neće uhvatiti.",
+          ],
           footer,
         }
       : {
-          subject: "Why a wedding schedule should never be planned to the minute",
-          preheader: "Three places where half an hour of slack saves the day",
-          heading: "Half an hour of slack",
-          paragraphs: [
-            "Running thirty minutes late is normal at weddings here. A plan that expects it calms everyone; a plan without slack is stressful from the first hour.",
-            "Leave thirty minutes in three places:",
-          ],
+          subject: "A guest list without a fight: the A, B, C method",
+          preheader: "How to reach a number that fits both the budget and the family",
+          heading: "A guest list without a fight",
+          paragraphs: ["The guest count is the biggest line in the budget, and the list is the most common first fight. This method keeps it calm:"],
           list: [
-            "in the morning, between make-up and the dress",
-            "before the procession leaves",
-            "between the ceremony and the venue – that is when the best photos happen",
+            "List A: the people there is no wedding without – family, witnesses, closest friends. Write it together, first.",
+            "List B: people you would love to see – extended family, colleagues, your parents' friends. They come if the budget allows.",
+            "List C: people you invite out of obligation. If it is longer than list B, it is time to talk to your parents.",
+            "Plus-ones: couples, and guests who know nobody else there.",
+            "Children: decide once, for everyone, and say so on the invitation.",
           ],
-          cta: "Open the day plan in the guide",
-          ctaUrl: i.pdfUrl,
+          afterList: [
+            "Once you have lists A and B, multiply by the price per guest from the guide and you see your limit at once.",
+            "In a few days: five wedding moments your photographer will not catch.",
+          ],
           footer,
         };
   }
 
   return bs
     ? {
-        subject: "Kako Viber i WhatsApp kvare slike sa svadbe",
-        preheader: "I kako sve slike gostiju skupiti na jedno mjesto, u punoj kvaliteti",
-        heading: "Gdje nestanu najbolji trenuci",
-        paragraphs: [
-          "Poslije svadbe se obično desi ovo: neko napravi grupu na Viberu ili WhatsAppu, polovina ljudi pošalje nešto, slike stignu smanjene i mutne, a video se ne može ni otvoriti. Nakon sedmice niko više ne šalje ništa.",
-          "Confetti to rješava jednim QR kodom na stolovima. Gosti ga skeniraju i šalju slike i videe sa svojih telefona, bez aplikacije i bez naloga, u originalnoj kvaliteti. Vi sve vidite na jednom mjestu još iste večeri, a ako sala ima TV, slike se vrte uživo.",
-          "Probu možete napraviti odmah, besplatno i bez kartice. A pred vaše vjenčanje stiže vam i poklon: kod za popust.",
+        subject: "5 trenutaka koje vaš fotograf neće uhvatiti",
+        preheader: "I kako ih ipak sačuvati, u punoj kvaliteti",
+        heading: "Pet trenutaka koje fotograf neće uhvatiti",
+        paragraphs: ["Fotograf je jedan, a svadba se dešava na dvadeset mjesta odjednom. Ovo su trenuci koji mu najčešće promaknu:"],
+        list: [
+          "pripreme kod mladoženje, dok je fotograf kod mlade",
+          "nana koja plače za stolom dok svi gledaju prvi ples",
+          "djeca koja se igraju ispod stolova",
+          "kasni sati na podiju, kad je oprema već spakovana",
+          "smiješni snimci koje gosti prave jedni drugima",
+        ],
+        afterList: [
+          "Svi ti trenuci postoje, ali na telefonima gostiju. Kad završe u Viber grupi, stignu smanjeni i mutni, a pola ih nikad ne stigne.",
+          "Confetti to rješava jednim QR kodom na stolovima: gosti šalju slike i videe bez aplikacije, u originalnoj kvaliteti, a vi ih vidite još iste večeri. Probu možete napraviti odmah, besplatno i bez kartice.",
         ],
         cta: "Isprobaj besplatno",
         ctaUrl: i.trialUrl,
+        after: ["A pred vaše vjenčanje stiže vam i poklon od nas: kod za popust."],
         footer,
       }
     : {
-        subject: "How group chats ruin wedding photos",
-        preheader: "And how to gather every guest photo in one place, at full quality",
-        heading: "Where the best moments go",
-        paragraphs: [
-          "After a wedding this usually happens: someone starts a group chat, half the guests send something, the photos arrive shrunk and blurry, and the videos won't even open. A week later nobody sends anything.",
-          "Confetti solves it with one QR code on the tables. Guests scan it and send photos and videos from their phones, no app and no account, at original quality. You see everything in one place the same evening, and if the venue has a TV the photos play live.",
-          "You can try it now, free and without a card. And before your wedding a gift arrives too: a discount code.",
+        subject: "5 moments your photographer will not catch",
+        preheader: "And how to keep them anyway, at full quality",
+        heading: "Five moments the photographer will miss",
+        paragraphs: ["There is one photographer and the wedding happens in twenty places at once. These are the moments that usually slip by:"],
+        list: [
+          "the groom getting ready while the photographer is with the bride",
+          "grandma in tears at her table during the first dance",
+          "children playing under the tables",
+          "the late hours on the dance floor, after the gear is packed",
+          "the silly clips guests film of each other",
+        ],
+        afterList: [
+          "All of it exists, on your guests' phones. Sent to a group chat it arrives shrunk and blurry, and half of it never arrives.",
+          "Confetti solves it with one QR code on the tables: guests send photos and videos without an app, at original quality, and you see them the same evening. You can try it now, free and without a card.",
         ],
         cta: "Try it free",
         ctaUrl: i.trialUrl,
+        after: ["And before your wedding, a gift from us arrives: a discount code."],
         footer,
       };
 }
@@ -195,6 +218,12 @@ ${c.list
   .join("\n")}
 </table>`
     : "";
+  const button =
+    c.cta && c.ctaUrl
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 16px;"><tr><td style="border-radius:999px;background:${h.accentStrong};">
+<a href="${escapeHtml(c.ctaUrl)}" style="display:inline-block;padding:14px 26px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(c.cta)}</a>
+</td></tr></table>`
+      : "";
   const secondary = c.secondary
     ? `<p style="margin:0 0 18px;font-family:Arial,Helvetica,sans-serif;font-size:15px;"><a href="${escapeHtml(c.secondary.url)}" style="color:${h.accentStrong};">${escapeHtml(c.secondary.label)}</a></p>`
     : "";
@@ -212,9 +241,8 @@ ${c.list
 <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.25;font-weight:bold;color:${h.ink};">${escapeHtml(c.heading)}</h1>
 ${c.paragraphs.map(p).join("\n")}
 ${list}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 16px;"><tr><td style="border-radius:999px;background:${h.accentStrong};">
-<a href="${escapeHtml(c.ctaUrl)}" style="display:inline-block;padding:14px 26px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(c.cta)}</a>
-</td></tr></table>
+${(c.afterList ?? []).map(p).join("\n")}
+${button}
 ${secondary}
 ${(c.after ?? []).map(p).join("\n")}
 <p style="margin:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${h.muted};">${replyNote}</p>
@@ -232,8 +260,8 @@ ${(c.after ?? []).map(p).join("\n")}
     "",
     ...c.paragraphs,
     ...(c.list?.length ? ["", ...c.list.map((item) => `- ${item}`)] : []),
-    "",
-    `${c.cta}: ${c.ctaUrl}`,
+    ...(c.afterList?.length ? ["", ...c.afterList] : []),
+    ...(c.cta && c.ctaUrl ? ["", `${c.cta}: ${c.ctaUrl}`] : []),
     ...(c.secondary ? [`${c.secondary.label}: ${c.secondary.url}`] : []),
     ...(c.after?.length ? ["", ...c.after] : []),
     "",
@@ -244,5 +272,5 @@ ${(c.after ?? []).map(p).join("\n")}
     `${unsubscribe}: ${input.unsubscribeUrl}`,
   ].join("\n");
 
-  return { subject: c.subject, preheader: c.preheader, paragraphs: c.paragraphs, cta: c.cta, ctaUrl: c.ctaUrl, html, text };
+  return { subject: c.subject, preheader: c.preheader, paragraphs: c.paragraphs, cta: c.cta ?? null, ctaUrl: c.ctaUrl ?? null, html, text };
 }
