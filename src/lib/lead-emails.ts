@@ -1,7 +1,7 @@
 import { BRAND_HEX } from "@/lib/brand-colors";
 import { daysWord, type Locale } from "@/lib/i18n/index";
 import { formatBam } from "@/lib/pricing";
-import type { LeadEmailKind } from "@/lib/lead-sequence";
+import type { LeadEmailKind, OfferType } from "@/lib/lead-sequence";
 
 /**
  * The three lead emails, in both languages, as subject + HTML + plain text.
@@ -25,6 +25,8 @@ export type LeadAccount = "none" | "couple" | "photographer" | "paid";
 
 export type LeadEmailInput = {
   locale: Locale;
+  /** Guide leads get more emails in all, so their footer says so. */
+  offerType?: OfferType;
   code: string;
   /** The address the email goes to (the account must use it to apply the code on its own). */
   email: string;
@@ -165,9 +167,14 @@ function copyFor(kind: LeadEmailKind, i: LeadEmailInput): Copy {
   const instead = bs ? "umjesto" : "instead of";
   const how = howTo(i, `${kind === "final" ? final : price} ${instead} ${full}`);
   const otherAddress = how.otherAddress ? [how.otherAddress] : [];
-  const leadFooter = bs
-    ? "Ovaj mail ste dobili jer ste ostavili adresu na confetti.ba i pristali na mailove o ovoj ponudi. Šaljemo ih najviše tri."
-    : "You are receiving this because you left your address on confetti.ba and agreed to emails about this offer. We send three at most.";
+  const leadFooter =
+    i.offerType === "guide"
+      ? bs
+        ? "Ovaj mail ste dobili jer ste na confetti.ba zatražili vodič i pristali na savjete i ponude za vjenčanje. Šaljemo ih najviše šest."
+        : "You are receiving this because you asked for the guide on confetti.ba and agreed to wedding tips and offers. We send six at most."
+      : bs
+        ? "Ovaj mail ste dobili jer ste ostavili adresu na confetti.ba i pristali na mailove o ovoj ponudi. Šaljemo ih najviše tri."
+        : "You are receiving this because you left your address on confetti.ba and agreed to emails about this offer. We send three at most.";
 
   if (kind === "trial") {
     // Always a one-event account that has not paid: that is who gets it.

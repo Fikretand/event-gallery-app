@@ -139,6 +139,7 @@ export const dict: Dict = {
       { label: "Za parove", href: "/for-couples" },
       { label: "Cijene", href: "/pricing" },
       { label: "Česta pitanja", href: "/pitanja" },
+      { label: "Vodič za vjenčanje", href: "/vodic/vjencanje" },
       { label: "Privatnost galerija", href: "/privatnost-i-sigurnost" },
       { label: "Prijava", href: "/login" },
       { label: "Privatnost", href: "/privacy" },
