@@ -326,8 +326,9 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   email goes out; `activeLeadCodeForEmail` ignores a code before then and for
   guide-only leads. An address already on the list gets the guide again and
   keeps what it had. ManyChat (or any DM tool) should only send the link,
-  never collect emails. Migration `round7_guide_leads.sql` must run **before**
-  this code deploys (the code reads `offer_at`/`marketing_consent`).
+  never collect emails. Migration `round7_guide_leads.sql` (the code reads
+  `offer_at`/`marketing_consent`) was applied to production on 2026-11-28,
+  before this code was merged; the one existing lead got `offer_at = created_at`.
   Not in the sitemap (its tests require every page in both languages); linked
   from the Bosnian footer. **Half open by the owner's choice:** budget,
   calendar, the day after and locations are on the page; the question lists,
