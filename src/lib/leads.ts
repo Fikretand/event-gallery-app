@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { TRIAL_DURATION_DAYS } from "@/lib/constants";
+import { renderGuideEmail, type GuideEmailKind } from "@/lib/guide-emails";
 import { renderLeadEmail, type LeadAccount } from "@/lib/lead-emails";
 import {
   DEFAULT_LEAD_SETTINGS,
@@ -11,6 +12,7 @@ import {
   daysLeft,
   dueLeadEmail,
   firstEmailKind,
+  guideSchedule,
   leadSchedule,
   newLeadCode,
   normalizeLeadCode,
@@ -63,6 +65,12 @@ export type Lead = {
   offer_type: OfferType;
   /** The account a "trial" offer was made for. */
   user_id: string | null;
+  /** Guide leads: the first day of the wedding month, if they gave one. */
+  event_month: string | null;
+  /** False: a guide lead that asked for the guide and nothing else. */
+  marketing_consent: boolean;
+  /** When the code email may go out; the code is not applied on its own before. */
+  offer_at: string;
 };
 
 export type LeadEmailRow = {
@@ -134,7 +142,10 @@ export async function activeLeadCodeForEmail(email: string | null | undefined): 
     .select("code")
     .eq("email", email.trim().toLowerCase())
     .eq("status", "active")
+    .eq("marketing_consent", true)
     .gt("expires_at", new Date().toISOString())
+    // A guide lead's code is not theirs to see until its email has gone out.
+    .lte("offer_at", new Date().toISOString())
     .maybeSingle();
   return (data?.code as string | undefined) ?? null;
 }
@@ -218,8 +229,29 @@ export function unsubscribeUrl(lead: Pick<Lead, "locale" | "unsubscribe_token">)
   return `${siteUrl()}/${lead.locale}/popust/odjava?t=${encodeURIComponent(lead.unsubscribe_token)}`;
 }
 
+export const GUIDE_PATH = "/bs/vodic/vjencanje";
+export const GUIDE_PDF_PATH = "/vodic/confetti-vodic-za-vjencanje.pdf";
+
+function isGuideKind(kind: LeadEmailKind): kind is GuideEmailKind {
+  return kind === "guide" || kind === "nurture1" || kind === "nurture2";
+}
+
+function guideEmailInput(lead: Lead) {
+  return {
+    locale: lead.locale,
+    marketing: lead.offer_type === "guide" ? lead.marketing_consent : null,
+    pdfUrl: `${siteUrl()}${GUIDE_PDF_PATH}`,
+    guideUrl: `${siteUrl()}${GUIDE_PATH}`,
+    trialUrl: `${siteUrl()}/${lead.locale}/signup?intent=couple`,
+    unsubscribeUrl: unsubscribeUrl(lead),
+    siteUrl: siteUrl(),
+  };
+}
+
 async function buildEmail(lead: Lead, kind: LeadEmailKind, now: Date) {
+  if (isGuideKind(kind)) return renderGuideEmail(kind, guideEmailInput(lead));
   return renderLeadEmail(kind, {
+    offerType: lead.offer_type,
     locale: lead.locale,
     code: lead.code,
     email: lead.email,
@@ -306,7 +338,9 @@ export async function sendLeadEmail(lead: Lead, kind: LeadEmailKind, now = new D
 
 /** The welcome again, for someone who signs up twice or asks the admin; at most once an hour. */
 export async function resendWelcome(lead: Lead): Promise<"sent" | "skipped" | "failed"> {
-  if (lead.status !== "active" || lead.unsubscribed_at) return "skipped";
+  // The guide is something they asked for again, not an offer: it goes even
+  // after the code has expired.
+  if (lead.offer_type !== "guide" && (lead.status !== "active" || lead.unsubscribed_at)) return "skipped";
   if (lead.welcome_resent_at && Date.now() - new Date(lead.welcome_resent_at).getTime() < 60 * 60_000) return "skipped";
   const client = admin();
   if (!client) return "failed";
@@ -394,6 +428,108 @@ export async function captureLead(input: {
   throw new Error("Could not draw a unique code.");
 }
 
+/** What a person sees after asking for the guide. */
+export type GuideCaptureResult = "sent" | "pending" | "existing";
+
+/**
+ * A request for the wedding guide. Everyone gets the guide by email; only a
+ * ticked marketing box adds the tips and the code, timed to the wedding month
+ * (guideSchedule). One lead per address, as on /popust:
+ * - an address already on our list gets the guide (at most hourly) and keeps
+ *   whatever it had;
+ * - a guide-only lead that now ticks the box, before any code email went
+ *   out, is moved onto the sequence.
+ * Not gated by the /popust on/off switch: the guide is not the offer.
+ */
+export async function captureGuideLead(input: {
+  email: string;
+  locale: Locale;
+  eventMonth: string | null;
+  marketing: boolean;
+  consentText: string;
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+  ipHash: string | null;
+}): Promise<GuideCaptureResult> {
+  const client = admin();
+  if (!client) throw new Error("Supabase admin is not configured.");
+  const settings = await getLeadSettings();
+  const now = new Date();
+  const consentText = input.marketing
+    ? input.consentText.slice(0, 500)
+    : "Guide only: asked for the wedding guide on /vodic/vjencanje, no marketing consent.";
+
+  const { data: existingRow } = await client.from("leads").select("*").eq("email", input.email).maybeSingle();
+  if (existingRow) {
+    let lead = existingRow as Lead;
+    if (lead.offer_type === "guide" && !lead.marketing_consent && input.marketing && lead.status === "active") {
+      const { data: updated } = await client
+        .from("leads")
+        .update({
+          marketing_consent: true,
+          consent_at: now.toISOString(),
+          consent_text: consentText,
+          event_month: input.eventMonth,
+          unsubscribed_at: null,
+          ...guideSchedule(input.eventMonth, settings, now),
+        })
+        .eq("id", lead.id)
+        .select("*")
+        .single();
+      if (updated) lead = updated as Lead;
+    }
+    if (lead.offer_type === "guide") await resendWelcome(lead);
+    else await sendGuideCopy(lead);
+    return "existing";
+  }
+
+  for (let tries = 0; tries < 5; tries += 1) {
+    const { data, error } = await client
+      .from("leads")
+      .insert({
+        email: input.email,
+        locale: input.locale,
+        code: newLeadCode(),
+        offer_type: "guide",
+        event_month: input.eventMonth,
+        marketing_consent: input.marketing,
+        ...guideSchedule(input.eventMonth, settings, now),
+        consent_at: now.toISOString(),
+        consent_text: consentText,
+        source: input.source ?? "vodic",
+        medium: input.medium,
+        campaign: input.campaign,
+        ip_hash: input.ipHash,
+        unsubscribe_token: randomBytes(24).toString("base64url"),
+      })
+      .select("*")
+      .single();
+    if (!error && data) {
+      const outcome = await sendLeadEmail(data as Lead, "guide", now);
+      return outcome === "sent" ? "sent" : "pending";
+    }
+    if (error?.code !== "23505") throw new Error(error?.message ?? "Lead could not be saved.");
+    if (error.message.includes("leads_email_unique")) return "existing";
+  }
+  throw new Error("Could not draw a unique code.");
+}
+
+/**
+ * The guide for someone already on a different list (a /popust signup): one
+ * email, outside any sequence, at most hourly (shares welcome_resent_at).
+ */
+async function sendGuideCopy(lead: Lead): Promise<"sent" | "skipped" | "failed"> {
+  if (lead.welcome_resent_at && Date.now() - new Date(lead.welcome_resent_at).getTime() < 60 * 60_000) return "skipped";
+  const client = admin();
+  if (!client) return "failed";
+  await client.from("leads").update({ welcome_resent_at: new Date().toISOString() }).eq("id", lead.id);
+  const email = renderGuideEmail("guide", guideEmailInput(lead));
+  const result = await sendEmail({ to: lead.email, subject: email.subject, html: email.html, text: email.text, tag: "lead-guide-copy" });
+  if (!result.ok) console.error("[leads] guide copy failed", { leadId: lead.id, error: result.error });
+  return result.ok ? "sent" : "failed";
+}
+
 // ─── The daily run ─────────────────────────────────────────────────────────
 
 export type SequenceReport = {
@@ -469,7 +605,7 @@ export async function runLeadSequence({ limit = 80, now = new Date() }: { limit?
   const report: SequenceReport = {
     expired: 0,
     trialOffers: 0,
-    sent: { welcome: 0, reminder: 0, final: 0, trial: 0 },
+    sent: { welcome: 0, reminder: 0, final: 0, trial: 0, guide: 0, nurture1: 0, nurture2: 0 },
     failed: 0,
     skipped: 0,
     remaining: 0,
@@ -611,7 +747,7 @@ export async function leadStats(): Promise<LeadStats> {
     expired: 0,
     unsubscribed: 0,
     revenueBam: 0,
-    emails: { welcome: 0, reminder: 0, final: 0, trial: 0 },
+    emails: { welcome: 0, reminder: 0, final: 0, trial: 0, guide: 0, nurture1: 0, nurture2: 0 },
     failedEmails: 0,
     lastError: null,
     sources: [],

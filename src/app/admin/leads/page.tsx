@@ -22,6 +22,9 @@ const KINDS = [
   { kind: "reminder", label: "Reminder" },
   { kind: "final", label: "Last offer" },
   { kind: "trial", label: "After-trial offer" },
+  { kind: "guide", label: "Guide" },
+  { kind: "nurture1", label: "Tip 1" },
+  { kind: "nurture2", label: "Tip 2" },
 ] as const;
 
 function day(iso: string | null) {
@@ -64,6 +67,7 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
     ["Expired", String(stats.expired)],
     ["Unsubscribed", String(stats.unsubscribed)],
     ["Emails sent (code / reminder / last / after trial)", `${stats.emails.welcome} / ${stats.emails.reminder} / ${stats.emails.final} / ${stats.emails.trial}`],
+    ["Guide emails sent (guide / tip 1 / tip 2)", `${stats.emails.guide} / ${stats.emails.nurture1} / ${stats.emails.nurture2}`],
     ["Failed emails", String(stats.failedEmails)],
   ];
   const exportHref = `/api/admin/leads/export${status ? `?status=${status}` : ""}`;
@@ -181,12 +185,15 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
                       <p className="truncate font-medium text-ink">{lead.email}</p>
                       <span className={`chip ${chip.chip}`}>{chip.label}</span>
                       {lead.offer_type === "trial" ? <span className="chip">After trial</span> : null}
+                      {lead.offer_type === "guide" ? <span className="chip">{lead.marketing_consent ? "Guide + offers" : "Guide only"}</span> : null}
                       {lead.unsubscribed_at ? <span className="chip">Unsubscribed</span> : null}
                     </div>
                     <p className="meta">
                       <span className="code">{lead.code}</span>, signed up {day(lead.created_at)}, expires {day(lead.expires_at)}
                       {lead.source ? `, from ${lead.source}${lead.campaign ? ` (${lead.campaign})` : ""}` : ""}
                       {lead.redeemed_at ? `, used ${day(lead.redeemed_at)}` : ""}
+                      {lead.offer_type === "guide" && lead.event_month ? `, wedding ${lead.event_month.slice(0, 7)}` : ""}
+                      {lead.offer_type === "guide" && lead.marketing_consent && new Date(lead.offer_at) > new Date() ? `, code email ${day(lead.offer_at)}` : ""}
                     </p>
                     {lead.last_checkout_error && lead.status !== "redeemed" ? (
                       <p className="text-sm text-error">

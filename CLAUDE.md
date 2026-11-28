@@ -312,6 +312,29 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   `trial_valid_days` (5), no reminder or last offer. Switch and days in
   /admin/leads. Couples only: photographers would need discounted Solo/Pro
   Whop plans. Migration `round6_trial_offer.sql` (applied 2026-11-18).
+- **Wedding guide (2026-11-28).** `/bs/vodic/vjencanje` is the web version
+  of "Vodič za vjenčanje bez stresa" (content in `src/lib/guide/vjencanje.ts`,
+  Bosnian only, `/en/…` redirects; PDF and WebP photos in `public/vodic/`,
+  designed outside the repo in `Playground/confetti-vodic`). Its form
+  (`guide-form.tsx`, `captureGuideAction`) asks for an email, the wedding
+  month (optional) and a separate unticked marketing box. Every request gets
+  the guide (`offer_type = 'guide'`, email kind `guide`, `guide-emails.ts`).
+  Only with the box: tips on day 2 and 6 (`nurture1/2`) and then the usual
+  code emails, timed by `guideSchedule` to the wedding month (code 60 days
+  before, last offer 10 days before, valid until the wedding; no month = a
+  week of tips, then the /popust schedule). `offer_at` holds when the code
+  email goes out; `activeLeadCodeForEmail` ignores a code before then and for
+  guide-only leads. An address already on the list gets the guide again and
+  keeps what it had. ManyChat (or any DM tool) should only send the link,
+  never collect emails. Migration `round7_guide_leads.sql` (the code reads
+  `offer_at`/`marketing_consent`) was applied to production on 2026-11-28,
+  before this code was merged; the one existing lead got `offer_at = created_at`.
+  Not in the sitemap (its tests require every page in both languages); linked
+  from the Bosnian footer. **Half open by the owner's choice:** budget,
+  calendar, the day after and locations are on the page; the question lists,
+  the day plan, the SOS bag and the printables are PDF-only (teaser + a
+  `locked` block pointing at the form). Owner's price fact: a seat in a
+  Sarajevo venue is at least 70 KM.
 - A failed checkout with a code stores Whop's message on the lead
   (`last_checkout_error`, `round5b`), shown in /admin/leads: runtime logs on
   Hobby last an hour. The 2026-11-18 failure was a 401: the production

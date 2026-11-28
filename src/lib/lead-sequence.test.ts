@@ -11,6 +11,8 @@ import {
   normalizeEmail,
   normalizeLeadCode,
   firstEmailKind,
+  guideSchedule,
+  parseEventMonth,
   offerTier,
   trialEndedWindow,
   trialOfferSchedule,
@@ -142,5 +144,84 @@ describe("after-trial offer", () => {
   it("refuses an after-trial window outside 2 to 14 days", () => {
     expect(validSettings({ ...DEFAULT_LEAD_SETTINGS, trial_valid_days: 1 })).not.toBeNull();
     expect(validSettings({ ...DEFAULT_LEAD_SETTINGS, trial_valid_days: 15 })).not.toBeNull();
+  });
+});
+
+describe("guide leads", () => {
+  const NOW = new Date("2026-11-28T09:00:00Z");
+  const at = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+  const guideLead = (eventMonth: string | null, consent = true) => ({
+    status: "active" as const,
+    offer_type: "guide" as const,
+    created_at: NOW.toISOString(),
+    marketing_consent: consent,
+    unsubscribed_at: null,
+    ...guideSchedule(eventMonth, DEFAULT_LEAD_SETTINGS, NOW),
+  });
+
+  it("reads the form's month, refusing past months and far-off ones", () => {
+    expect(parseEventMonth("2027-06", NOW)).toBe("2027-06-01");
+    expect(parseEventMonth("2026-11", NOW)).toBe("2026-11-01");
+    expect(parseEventMonth("2026-10", NOW)).toBeNull();
+    expect(parseEventMonth("2030-01", NOW)).toBeNull();
+    expect(parseEventMonth("2027-13", NOW)).toBeNull();
+    expect(parseEventMonth("juni", NOW)).toBeNull();
+    expect(parseEventMonth("", NOW)).toBeNull();
+  });
+
+  it("keeps the order the table requires for every kind of month", () => {
+    for (const month of [null, "2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-09-01", "2029-11-01"]) {
+      const s = guideSchedule(month, DEFAULT_LEAD_SETTINGS, NOW);
+      const [o, r, f, e] = [s.offer_at, s.reminder_at, s.final_at, s.expires_at].map((v) => new Date(v).getTime());
+      expect(r).toBeLessThan(f);
+      expect(f).toBeLessThan(e);
+      expect(o).toBeLessThanOrEqual(r);
+      expect(e).toBeGreaterThan(NOW.getTime());
+    }
+  });
+
+  it("waits with the code until 60 days before a wedding far ahead, and lasts until the wedding", () => {
+    const s = guideSchedule("2027-06-01", DEFAULT_LEAD_SETTINGS, NOW);
+    expect(s.offer_at).toBe("2027-04-16T10:00:00.000Z");
+    expect(s.final_at).toBe("2027-06-05T10:00:00.000Z");
+    expect(s.expires_at).toBe("2027-06-16T10:00:00.000Z");
+  });
+
+  it("gives the code at once when the wedding is close", () => {
+    expect(guideSchedule("2027-01-01", DEFAULT_LEAD_SETTINGS, NOW).offer_at).toBe(NOW.toISOString());
+    const soon = guideSchedule("2026-12-01", DEFAULT_LEAD_SETTINGS, NOW);
+    expect(soon.offer_at).toBe(NOW.toISOString());
+    expect(soon.expires_at).toBe("2026-12-16T10:00:00.000Z");
+  });
+
+  it("sends the guide first, then tips, then the code when its time comes", () => {
+    const l = guideLead("2027-06-01");
+    expect(dueLeadEmail(l, sent(), NOW)).toBe("guide");
+    expect(dueLeadEmail(l, sent("guide"), at(1))).toBeNull();
+    expect(dueLeadEmail(l, sent("guide"), at(2))).toBe("nurture1");
+    expect(dueLeadEmail(l, sent("guide", "nurture1"), at(6))).toBe("nurture2");
+    expect(dueLeadEmail(l, sent("guide", "nurture1", "nurture2"), at(60))).toBeNull();
+    expect(dueLeadEmail(l, sent("guide", "nurture1", "nurture2"), new Date("2027-04-16T10:00:00Z"))).toBe("welcome");
+    expect(dueLeadEmail(l, sent("guide", "nurture1", "nurture2", "welcome"), new Date("2027-05-17T10:00:00Z"))).toBe("reminder");
+  });
+
+  it("skips the tips when the offer comes first", () => {
+    const l = guideLead("2027-01-01");
+    expect(dueLeadEmail(l, sent("guide"), NOW)).toBe("welcome");
+    expect(dueLeadEmail(l, sent("guide", "welcome"), at(2))).toBeNull();
+  });
+
+  it("sends nothing but the guide without the marketing consent", () => {
+    const l = guideLead("2027-06-01", false);
+    expect(dueLeadEmail(l, sent(), NOW)).toBe("guide");
+    for (const n of [2, 6, 140, 160, 190]) expect(dueLeadEmail(l, sent("guide"), at(n))).toBeNull();
+  });
+
+  it("gives a week of tips before the usual schedule when no month is known", () => {
+    const l = guideLead(null);
+    expect(dueLeadEmail(l, sent("guide"), at(2))).toBe("nurture1");
+    expect(dueLeadEmail(l, sent("guide", "nurture1"), at(6))).toBe("nurture2");
+    expect(dueLeadEmail(l, sent("guide", "nurture1", "nurture2"), at(7))).toBe("welcome");
+    expect(new Date(l.expires_at).getTime()).toBe(at(37).getTime());
   });
 });
