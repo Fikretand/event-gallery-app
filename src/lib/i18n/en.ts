@@ -1766,6 +1766,8 @@ export const dict: Dict = {
     statusConfirmed: "Confirmed",
     statusDelivered: "Delivered",
     statusCancelled: "Cancelled",
+    adminEmpty: "Only you see this note (admin). There are no products for sale yet, so customers with a paid plan see nothing here. Add a product, active and in stock, and it shows up for them.",
+    adminAdd: "Add a product",
   },
   partnerOffers: {
     label: "Partner offer",

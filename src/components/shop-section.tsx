@@ -1,5 +1,7 @@
+import Link from "next/link";
+
 import { ShopOrderCard } from "@/components/shop-order-card";
-import { getDictionary, type Locale } from "@/lib/i18n/index";
+import { getDictionary, localePrefix, type Locale } from "@/lib/i18n/index";
 import { canUseShop, formatKm, listOrdersForUser, listShopProducts, type ShopOrderStatus } from "@/lib/shop";
 import type { UserRecord } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
@@ -20,9 +22,27 @@ export async function ShopSection({
 }) {
   if (!profile || !canUseShop(profile)) return null;
   const [products, orders] = await Promise.all([listShopProducts(), listOrdersForUser(profile.id, 10)]);
-  if (products.length === 0 && orders.length === 0) return null;
-
   const s = getDictionary(locale).shop;
+  const isAdmin = profile.role === "admin";
+
+  if (products.length === 0 && orders.length === 0) {
+    // Customers see nothing until something is for sale; the admin sees why.
+    if (!isAdmin) return null;
+    return (
+      <section aria-labelledby="shop-title" className={className}>
+        <h2 id="shop-title" className="app-section-title text-ink">
+          {s.title}
+        </h2>
+        <div className="notice mt-[var(--space-md)] flex flex-wrap items-center justify-between gap-3">
+          <span>{s.adminEmpty}</span>
+          <Link href={`${localePrefix(locale)}/admin/shop/new`} className="btn btn-sm btn-secondary">
+            {s.adminAdd}
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   const statusLabel: Record<ShopOrderStatus, string> = {
     new: s.statusNew,
     confirmed: s.statusConfirmed,

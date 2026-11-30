@@ -1253,6 +1253,8 @@ export interface Dict {
     statusConfirmed: string;
     statusDelivered: string;
     statusCancelled: string;
+    adminEmpty: string;
+    adminAdd: string;
   };
   partnerOffers: {
     label: string;

@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+
+import { PhotoIcon } from "@/components/ui/icons";
 
 import { formatKm, parseMoney, parseQuantity, roundMoney, type ShopProduct } from "@/lib/shop-shared";
 
@@ -33,6 +35,13 @@ export function ProductForm({
   const [paid, setPaid] = useState(amountText(product?.total_paid));
   const [price, setPrice] = useState(amountText(product?.sale_price));
 
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ url: string; name: string } | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  useEffect(() => () => {
+    if (picked) URL.revokeObjectURL(picked.url);
+  }, [picked]);
+
   const qty = parseQuantity(bought);
   const total = parseMoney(paid);
   const sale = parseMoney(price);
@@ -48,7 +57,7 @@ export function ProductForm({
           required
           maxLength={160}
           defaultValue={product?.name}
-          placeholder="Zlatni držač za broj stola"
+          placeholder="e.g. Zlatni držač za broj stola"
           className="field"
         />
         <span className="field-hint">Customers see this name (write it in Bosnian).</span>
@@ -61,7 +70,7 @@ export function ProductForm({
           maxLength={800}
           rows={3}
           defaultValue={product?.description ?? ""}
-          placeholder="Metalni držač, visina 8 cm. Idealan za brojeve stolova i kartice s imenima."
+          placeholder="e.g. Metalni držač, visina 8 cm. Idealan za brojeve stolova i kartice s imenima."
           className="field min-h-24 py-3"
         />
       </label>
@@ -75,7 +84,7 @@ export function ProductForm({
             required
             value={bought}
             onChange={(e) => setBought(e.target.value)}
-            placeholder="52"
+            placeholder="e.g. 52"
             className="field num"
           />
           <span className="field-hint">Single pieces, not packs: 2 packs of 26 is 52.</span>
@@ -88,7 +97,7 @@ export function ProductForm({
             required
             value={paid}
             onChange={(e) => setPaid(e.target.value)}
-            placeholder="15,20"
+            placeholder="e.g. 15,20"
             className="field num"
           />
           <span className="field-hint">What the whole purchase cost, shipping share included.</span>
@@ -99,7 +108,7 @@ export function ProductForm({
             name="stockQuantity"
             inputMode="numeric"
             defaultValue={product ? String(product.stock_quantity) : ""}
-            placeholder={product ? undefined : "Same as bought"}
+            placeholder={product ? undefined : "Empty = all bought"}
             className="field num"
           />
           <span className="field-hint">
@@ -114,7 +123,7 @@ export function ProductForm({
             required
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            placeholder="1,50"
+            placeholder="e.g. 1,50"
             className="field num"
           />
         </label>
@@ -139,17 +148,57 @@ export function ProductForm({
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-3">
         <span className="field-label block">Picture</span>
-        {imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt="" className="h-32 w-auto rounded-[var(--radius-image)] border border-rule object-cover" />
-        ) : null}
-        <input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="block text-sm text-ink-2" />
-        <span className="field-hint block">JPG, PNG or WebP up to 5 MB; it is resized to 900 px.</span>
-        {imageUrl ? (
+        <div className="flex flex-wrap items-center gap-4">
+          {picked || (imageUrl && !removeImage) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={picked?.url ?? imageUrl ?? undefined}
+              alt=""
+              className="h-28 w-28 rounded-[var(--radius-image)] border border-rule object-cover"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-[var(--radius-image)] border-2 border-dashed border-rule-2 bg-paper-2 text-sm text-ink-2 hover:border-accent hover:text-ink"
+            >
+              <PhotoIcon className="h-6 w-6" />
+              No picture
+            </button>
+          )}
+          <div className="space-y-2">
+            <button type="button" onClick={() => fileInput.current?.click()} className="btn btn-secondary">
+              <PhotoIcon className="h-4 w-4" />
+              {picked || imageUrl ? "Choose another picture" : "Add picture"}
+            </button>
+            {picked ? <p className="meta max-w-64 truncate">{picked.name}</p> : null}
+            <p className="field-hint">JPG, PNG or WebP up to 5 MB; it is resized to 900 px.</p>
+          </div>
+        </div>
+        <input
+          ref={fileInput}
+          name="image"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            setPicked(file ? { url: URL.createObjectURL(file), name: file.name } : null);
+            if (file) setRemoveImage(false);
+          }}
+        />
+        {imageUrl && !picked ? (
           <label className="check-row">
-            <input type="checkbox" name="removeImage" className="size-4" />
+            <input
+              type="checkbox"
+              name="removeImage"
+              checked={removeImage}
+              onChange={(e) => setRemoveImage(e.target.checked)}
+              className="size-4"
+            />
             Remove the picture
           </label>
         ) : null}

@@ -1771,6 +1771,8 @@ export const dict: Dict = {
     statusConfirmed: "Potvrđena",
     statusDelivered: "Isporučena",
     statusCancelled: "Otkazana",
+    adminEmpty: "Ovu poruku vidite samo vi (admin). Još nema proizvoda u ponudi, pa kupci s plaćenim planom ovdje ne vide ništa. Dodajte proizvod (aktivan i na stanju) i pojavit će im se.",
+    adminAdd: "Dodaj proizvod",
   },
   partnerOffers: {
     label: "Ponuda partnera",
