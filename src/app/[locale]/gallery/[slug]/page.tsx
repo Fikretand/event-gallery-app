@@ -15,6 +15,7 @@ import {
 } from "@/lib/events";
 import { applyCustomCopy, customTitle } from "@/lib/custom-copy";
 import { enrichMediaWithUrls } from "@/lib/media";
+import { isMessageHiddenFromGallery } from "@/lib/video-messages";
 import { getDictionary, type Locale } from "@/lib/i18n/index";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -107,6 +108,8 @@ export default async function GalleryPage({
   // emails. A guest's name travels only with their own video message.
   const items: GuestMedia[] = media
     .filter((item) => !item.deleted_at && !item.hidden_at)
+    // Video messages are the hosts' own unless the owner chose to show them here.
+    .filter((item) => !isMessageHiddenFromGallery(item, event.event_settings))
     .map((item) => {
       const message = item.purpose === "message";
       return {

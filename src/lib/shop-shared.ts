@@ -1,0 +1,127 @@
+/**
+ * Shop: decoration products the admin buys in bulk and resells to paying
+ * customers (table numbers, card holders, sign stands…). This file is the part
+ * both the server and client components need: row types and pure helpers. No
+ * database or storage code here.
+ */
+
+export type ShopProduct = {
+  id: string;
+  name: string;
+  description: string | null;
+  image_key: string | null;
+  purchased_quantity: number;
+  total_paid: number;
+  stock_quantity: number;
+  sale_price: number;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export const ORDER_STATUSES = ["new", "confirmed", "delivered", "cancelled"] as const;
+export type ShopOrderStatus = (typeof ORDER_STATUSES)[number];
+
+export type ShopOrder = {
+  id: string;
+  product_id: string | null;
+  product_name: string;
+  unit_price: number;
+  quantity: number;
+  user_id: string | null;
+  customer_email: string | null;
+  note: string | null;
+  status: ShopOrderStatus;
+  stock_reserved: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export const ORDER_STATUS_LABELS: Record<ShopOrderStatus, string> = {
+  new: "New",
+  confirmed: "Confirmed",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+/** Most pieces one order can ask for. */
+export const MAX_ORDER_QUANTITY = 1000;
+
+const SHOP_IMAGE_RE = /^shop\/[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/;
+
+/** A stored key is signed only when it really is this product's picture. */
+export function isShopImageKey(key: string | null | undefined, productId: string): key is string {
+  return typeof key === "string" && SHOP_IMAGE_RE.test(key) && key.startsWith(`shop/${productId}/`);
+}
+
+/** Round to whole fenings (2 decimals) without floating-point drift. */
+export function roundMoney(value: number) {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * "12,50", "12.50", "1.234,50" or "12" → 12.5. Returns null for anything that
+ * is not a non-negative amount, so a typo never saves as 0.
+ */
+export function parseMoney(raw: string): number | null {
+  let text = raw.trim().replace(/\s|KM|BAM/gi, "");
+  if (!text) return null;
+  const lastComma = text.lastIndexOf(",");
+  const lastDot = text.lastIndexOf(".");
+  if (lastComma > lastDot) {
+    // Comma is the decimal mark: drop thousands dots.
+    text = text.replace(/\./g, "").replace(",", ".");
+  } else if (lastComma !== -1) {
+    // Dot is the decimal mark: drop thousands commas.
+    text = text.replace(/,/g, "");
+  }
+  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? roundMoney(value) : null;
+}
+
+/** A whole number of pieces, ≥ 0, or null. */
+export function parseQuantity(raw: string): number | null {
+  const text = raw.trim();
+  if (!/^\d{1,7}$/.test(text)) return null;
+  return Number(text);
+}
+
+/** What one piece cost the shop: total paid / pieces bought (0 when none were bought). */
+export function unitCost(product: Pick<ShopProduct, "total_paid" | "purchased_quantity">) {
+  if (product.purchased_quantity <= 0) return 0;
+  return roundMoney(Number(product.total_paid) / product.purchased_quantity);
+}
+
+/** Profit on one piece sold at the sale price. */
+export function unitMargin(product: Pick<ShopProduct, "total_paid" | "purchased_quantity" | "sale_price">) {
+  return roundMoney(Number(product.sale_price) - unitCost(product));
+}
+
+/** Margin as a share of the sale price, 0–100, or null when there is no price. */
+export function marginPercent(product: Pick<ShopProduct, "total_paid" | "purchased_quantity" | "sale_price">) {
+  const price = Number(product.sale_price);
+  if (price <= 0) return null;
+  return Math.round((unitMargin(product) / price) * 100);
+}
+
+/** "12,50 KM" — the way prices read in Bosnia. */
+export function formatKm(value: number) {
+  return `${roundMoney(Number(value)).toLocaleString("bs-BA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KM`;
+}
+
+/**
+ * How stock moves when an order changes status. An order takes its pieces out
+ * of stock when it is confirmed or delivered, and gives them back when it is
+ * cancelled (or set back to new). Returns the change to stock_quantity and
+ * whether the order holds stock afterwards.
+ */
+export function stockChangeForStatus(
+  order: Pick<ShopOrder, "quantity" | "stock_reserved">,
+  next: ShopOrderStatus,
+): { delta: number; reserved: boolean } {
+  const shouldHold = next === "confirmed" || next === "delivered";
+  if (shouldHold === order.stock_reserved) return { delta: 0, reserved: order.stock_reserved };
+  return shouldHold ? { delta: -order.quantity, reserved: true } : { delta: order.quantity, reserved: false };
+}

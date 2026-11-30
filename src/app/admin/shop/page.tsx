@@ -1,0 +1,193 @@
+import Link from "next/link";
+
+import { requireAdminPage } from "@/lib/admin-guard";
+import {
+  ORDER_STATUS_LABELS,
+  formatKm,
+  listAllOrders,
+  listAllProducts,
+  marginPercent,
+  roundMoney,
+  unitCost,
+  unitMargin,
+  withImageUrls,
+} from "@/lib/shop";
+
+import { OrderStatusSelect, ProductRowActions } from "./shop-row-actions";
+
+function day(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Sarajevo" });
+}
+
+/**
+ * The shop's stock and orders. Products are what the admin bought to resell
+ * (picture, pieces, what they cost, what customers pay); paying customers see
+ * the active, in-stock ones in their dashboard and send order requests here.
+ */
+export default async function AdminShopPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  await requireAdminPage();
+  const { saved } = await searchParams;
+  const [products, orders] = await Promise.all([listAllProducts().then(withImageUrls), listAllOrders()]);
+
+  const invested = roundMoney(products.reduce((sum, p) => sum + p.total_paid, 0));
+  const stockCost = roundMoney(products.reduce((sum, p) => sum + unitCost(p) * p.stock_quantity, 0));
+  const stockValue = roundMoney(products.reduce((sum, p) => sum + p.sale_price * p.stock_quantity, 0));
+  const openOrders = orders.filter((o) => o.status === "new").length;
+  const sold = roundMoney(
+    orders.filter((o) => o.status === "confirmed" || o.status === "delivered").reduce((sum, o) => sum + o.unit_price * o.quantity, 0),
+  );
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="app-title text-ink">Shop</h1>
+          <p className="mt-1 max-w-2xl text-ink-2">
+            Products in stock and what customers ordered. Accounts with a paid plan see the active, in-stock products in their dashboard as &quot;Dekoracije za vaš događaj&quot; and can send an order. Nothing is charged online: you get in touch to arrange payment and delivery.
+          </p>
+        </div>
+        <Link href="/admin/shop/new" className="btn btn-primary">
+          New product
+        </Link>
+      </div>
+
+      {saved ? (
+        <p role="status" className="notice notice-success">
+          Saved.
+        </p>
+      ) : null}
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {[
+          ["Invested", formatKm(invested)],
+          ["Stock at cost", formatKm(stockCost)],
+          ["Stock at sale price", formatKm(stockValue)],
+          ["Sold (confirmed)", formatKm(sold)],
+          ["New orders", String(openOrders)],
+        ].map(([label, value]) => (
+          <div key={label} className="card px-4 py-3">
+            <dt className="text-sm text-ink-2">{label}</dt>
+            <dd className="num mt-1 text-lg font-semibold text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <section className="space-y-3">
+        <h2 className="app-section-title text-ink">Products</h2>
+        {products.length === 0 ? (
+          <p className="well px-6 py-10 text-ink-2">No products yet. Add the first one when the order arrives.</p>
+        ) : (
+          <div className="card overflow-x-auto">
+            <table className="w-full min-w-[860px] text-left text-sm">
+              <thead className="border-b border-rule text-ink-2">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Product</th>
+                  <th className="px-3 py-3 text-right font-medium">Stock</th>
+                  <th className="px-3 py-3 text-right font-medium">Total paid</th>
+                  <th className="px-3 py-3 text-right font-medium">Cost / piece</th>
+                  <th className="px-3 py-3 text-right font-medium">Sale price</th>
+                  <th className="px-3 py-3 text-right font-medium">Profit / piece</th>
+                  <th className="px-4 py-3 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((product) => {
+                  const margin = unitMargin(product);
+                  const percent = marginPercent(product);
+                  return (
+                    <tr key={product.id} className="border-b border-rule last:border-b-0">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          {product.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={product.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-[var(--radius-inner)] border border-rule object-cover" />
+                          ) : (
+                            <span className="h-14 w-14 shrink-0 rounded-[var(--radius-inner)] bg-paper-2" aria-hidden="true" />
+                          )}
+                          <div className="min-w-0">
+                            <Link href={`/admin/shop/${product.id}`} className="font-semibold text-ink hover:underline">
+                              {product.name}
+                            </Link>
+                            <p className="meta mt-0.5">
+                              {product.is_active ? (product.stock_quantity > 0 ? "Shown to customers" : "Out of stock, hidden") : "Hidden"}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="num px-3 py-3 text-right">
+                        <span className={product.stock_quantity === 0 ? "text-error" : "text-ink"}>{product.stock_quantity}</span>
+                        <span className="text-muted"> / {product.purchased_quantity}</span>
+                      </td>
+                      <td className="num px-3 py-3 text-right text-ink">{formatKm(product.total_paid)}</td>
+                      <td className="num px-3 py-3 text-right text-ink">{formatKm(unitCost(product))}</td>
+                      <td className="num px-3 py-3 text-right font-semibold text-ink">{formatKm(product.sale_price)}</td>
+                      <td className={`num px-3 py-3 text-right ${margin < 0 ? "text-error" : "text-ink"}`}>
+                        {formatKm(margin)}
+                        {percent !== null ? <span className="text-muted"> ({percent}%)</span> : null}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Link href={`/admin/shop/${product.id}`} className="btn btn-sm btn-secondary">
+                            Edit
+                          </Link>
+                          <ProductRowActions productId={product.id} active={product.is_active} />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="app-section-title text-ink">Orders</h2>
+        {orders.length === 0 ? (
+          <p className="well px-6 py-10 text-ink-2">No orders yet.</p>
+        ) : (
+          <ul className="border-t border-rule">
+            {orders.map((order) => (
+              <li key={order.id} className="flex flex-col gap-3 border-b border-rule py-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-ink">
+                      <span className="num">{order.quantity}</span> × {order.product_name}
+                    </p>
+                    <span className={`chip ${order.status === "new" ? "chip-warning" : order.status === "cancelled" ? "" : "chip-moss"}`}>
+                      {ORDER_STATUS_LABELS[order.status]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-ink-2">
+                    <span className="num">{formatKm(order.unit_price * order.quantity)}</span> ({formatKm(order.unit_price)} each).{" "}
+                    {order.customer_email ? (
+                      <a href={`mailto:${order.customer_email}`} className="underline">
+                        {order.customer_email}
+                      </a>
+                    ) : (
+                      "Account deleted"
+                    )}
+                    {order.user_id ? (
+                      <>
+                        {" "}
+                        <Link href={`/admin/users/${order.user_id}`} className="underline">
+                          Account
+                        </Link>
+                      </>
+                    ) : null}
+                  </p>
+                  {order.note ? <p className="mt-1 max-w-2xl whitespace-pre-line text-ink">&ldquo;{order.note}&rdquo;</p> : null}
+                  <p className="meta mt-1">{day(order.created_at)}</p>
+                </div>
+                <OrderStatusSelect orderId={order.id} status={order.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

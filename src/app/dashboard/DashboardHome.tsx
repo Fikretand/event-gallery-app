@@ -23,6 +23,7 @@ import type { TrialState } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 import { AlertIcon } from "@/components/ui/icons";
 import { PartnerOffers } from "@/components/partner-offers";
+import { ShopSection } from "@/components/shop-section";
 
 type DashStrings = ReturnType<typeof getDictionary>["dashboard"];
 
@@ -166,6 +167,7 @@ export async function DashboardHome({
             })}
           />
         )}
+        <ShopSection profile={profile} locale={locale} className="mt-[var(--space-2xl)]" />
         <PartnerOffers placement="photographer_dashboard" locale={locale} className="mt-[var(--space-2xl)] max-w-xl" />
       </section>
     </main>

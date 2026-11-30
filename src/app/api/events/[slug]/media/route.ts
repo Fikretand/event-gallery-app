@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { canViewGallery, getOwnerEventBySlug, getPublicEventBySlug, listEventMedia } from "@/lib/events";
+import { isMessageHiddenFromGallery } from "@/lib/video-messages";
 import { enrichMediaWithUrls } from "@/lib/media";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -46,6 +47,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     return NextResponse.json({ error: "Gallery access denied." }, { status: 403 });
   }
 
-  const media = await listEventMedia(event.id, { includeHidden: false, sourceType: "all" }).then(enrichMediaWithUrls);
+  const media = await listEventMedia(event.id, { includeHidden: false, sourceType: "all" })
+    .then((items) => items.filter((item) => !isMessageHiddenFromGallery(item, event.event_settings)))
+    .then(enrichMediaWithUrls);
   return NextResponse.json({ media });
 }

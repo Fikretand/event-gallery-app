@@ -1,0 +1,120 @@
+import { hasActiveSubscription } from "@/lib/billing";
+import { isShopImageKey, type ShopOrder, type ShopProduct } from "@/lib/shop-shared";
+import { createSignedDownloadUrl } from "@/lib/storage";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { UserRecord } from "@/lib/types";
+
+export * from "@/lib/shop-shared";
+
+/**
+ * Shop reads. Tables shop_products and shop_orders are service role only
+ * (migration round8_video_message_privacy_and_shop.sql); customers reach them
+ * through these functions and the actions in shop-actions.ts.
+ */
+
+function admin() {
+  return createSupabaseAdminClient();
+}
+
+/** Money columns come back as numbers or numeric strings; keep them numbers. */
+function normalizeProduct(row: ShopProduct): ShopProduct {
+  return { ...row, total_paid: Number(row.total_paid), sale_price: Number(row.sale_price) };
+}
+
+function normalizeOrder(row: ShopOrder): ShopOrder {
+  return { ...row, unit_price: Number(row.unit_price) };
+}
+
+/** Who sees the shop in their dashboard: accounts that paid for a plan, and admins. */
+export function canUseShop(profile: Pick<UserRecord, "role" | "subscription_status"> | null | undefined) {
+  if (!profile) return false;
+  return profile.role === "admin" || hasActiveSubscription(profile);
+}
+
+export async function listAllProducts(): Promise<ShopProduct[]> {
+  const client = admin();
+  if (!client) return [];
+  const { data, error } = await client
+    .from("shop_products")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("[shop] list products failed", error.message);
+    return [];
+  }
+  return ((data ?? []) as ShopProduct[]).map(normalizeProduct);
+}
+
+export async function getProduct(id: string): Promise<ShopProduct | null> {
+  const client = admin();
+  if (!client) return null;
+  const { data } = await client.from("shop_products").select("*").eq("id", id).maybeSingle();
+  return data ? normalizeProduct(data as ShopProduct) : null;
+}
+
+export type ProductView = ShopProduct & { imageUrl: string | null };
+
+export async function withImageUrls(products: ShopProduct[]): Promise<ProductView[]> {
+  return Promise.all(
+    products.map(async (product) => ({
+      ...product,
+      imageUrl: isShopImageKey(product.image_key, product.id)
+        ? await createSignedDownloadUrl(product.image_key).catch(() => null)
+        : null,
+    })),
+  );
+}
+
+/**
+ * What customers can order right now: active products, in stock. A failure
+ * here never breaks the dashboard it decorates: it shows no shop instead.
+ */
+export async function listShopProducts(): Promise<ProductView[]> {
+  const client = admin();
+  if (!client) return [];
+  const { data, error } = await client
+    .from("shop_products")
+    .select("*")
+    .eq("is_active", true)
+    .gt("stock_quantity", 0)
+    .gt("sale_price", 0)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.error("[shop] live products failed", error.message);
+    return [];
+  }
+  return withImageUrls(((data ?? []) as ShopProduct[]).map(normalizeProduct));
+}
+
+export async function listAllOrders(limit = 200): Promise<ShopOrder[]> {
+  const client = admin();
+  if (!client) return [];
+  const { data, error } = await client
+    .from("shop_orders")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error("[shop] list orders failed", error.message);
+    return [];
+  }
+  return ((data ?? []) as ShopOrder[]).map(normalizeOrder);
+}
+
+export async function listOrdersForUser(userId: string, limit = 20): Promise<ShopOrder[]> {
+  const client = admin();
+  if (!client) return [];
+  const { data, error } = await client
+    .from("shop_orders")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error("[shop] user orders failed", error.message);
+    return [];
+  }
+  return ((data ?? []) as ShopOrder[]).map(normalizeOrder);
+}

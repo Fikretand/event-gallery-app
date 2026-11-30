@@ -63,6 +63,14 @@ function IconPartners() {
     </svg>
   );
 }
+function IconShop() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+      <path d="M3.5 7h13l-1 10h-11z" />
+      <path d="M7 7V5.5a3 3 0 0 1 6 0V7" strokeLinecap="round" />
+    </svg>
+  );
+}
 function IconSupport() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
@@ -78,6 +86,7 @@ const NAV = [
   { href: "/admin/support", label: "Support", icon: <IconSupport /> },
   { href: "/admin/leads", label: "Leads", icon: <IconLeads /> },
   { href: "/admin/partners", label: "Partners", icon: <IconPartners /> },
+  { href: "/admin/shop", label: "Shop", icon: <IconShop /> },
 ];
 
 /** Strip a leading /en or /bs so route matching works regardless of locale prefix. */

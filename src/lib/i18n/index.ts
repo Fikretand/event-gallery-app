@@ -499,6 +499,17 @@ export interface Dict {
         navOverview: string;
         navGallery: string;
         navSettings: string;
+        navMessages: string;
+        messagesTitle: string;
+        messagesBody: string;
+        messagesEmpty: string;
+        messagesOff: string;
+        messagesShownInGallery: string;
+        messagesPrivate: string;
+        messagesHidden: string;
+        messagesAnonymous: string;
+        messagesOpen: string;
+        messagesSettingsLink: string;
         navQrCard: string;
         navPreview: string;
         eyebrow: string;
@@ -724,6 +735,7 @@ export interface Dict {
       allowGuestUpload: string;
       allowGuestVideo: string;
       allowVideoMessages: string;
+      showVideoMessagesInGallery: string;
       requireUploadApproval: string;
       requireUploadApprovalHint: string;
       requirePinUpload: string;
@@ -1219,6 +1231,28 @@ export interface Dict {
     codeExpired: string;
     codeRedeemed: string;
     codeUnavailable: string;
+  };
+  shop: {
+    title: string;
+    body: string;
+    perPiece: string;
+    inStock: string; // {{count}}
+    quantity: string;
+    note: string;
+    notePlaceholder: string;
+    order: string;
+    ordering: string;
+    total: string; // {{total}}
+    ordered: string;
+    errorQuantity: string;
+    errorStock: string;
+    errorUnavailable: string;
+    errorFailed: string;
+    myOrders: string;
+    statusNew: string;
+    statusConfirmed: string;
+    statusDelivered: string;
+    statusCancelled: string;
   };
   partnerOffers: {
     label: string;

@@ -279,6 +279,7 @@ export async function createEvent(input: {
   galleryPin?: string;
   allowGuestUpload: boolean;
   allowGuestVideo: boolean;
+  allowVideoMessages?: boolean;
   requirePinForUpload: boolean;
   requirePinForGallery: boolean;
   maxGuestUploadMb: number;
@@ -316,6 +317,8 @@ export async function createEvent(input: {
     event_id: event.id,
     allow_guest_upload: input.allowGuestUpload,
     allow_guest_video: input.allowGuestVideo,
+    // Video messages are opt-in: off for every new event unless asked for.
+    allow_video_messages: input.allowVideoMessages ?? false,
     require_pin_for_upload: input.requirePinForUpload,
     require_pin_for_gallery: input.requirePinForGallery,
     max_guest_upload_mb: input.maxGuestUploadMb,
@@ -340,6 +343,7 @@ export async function updateEvent(ownerUserId: string, slug: string, input: {
   allowGuestUpload: boolean;
   allowGuestVideo: boolean;
   allowVideoMessages?: boolean;
+  showVideoMessagesInGallery?: boolean;
   requireUploadApproval?: boolean;
   requirePinForUpload: boolean;
   requirePinForGallery: boolean;
@@ -382,6 +386,9 @@ export async function updateEvent(ownerUserId: string, slug: string, input: {
       allow_guest_upload: input.allowGuestUpload,
       allow_guest_video: input.allowGuestVideo,
       ...(input.allowVideoMessages === undefined ? {} : { allow_video_messages: input.allowVideoMessages }),
+      ...(input.showVideoMessagesInGallery === undefined
+        ? {}
+        : { show_video_messages_in_gallery: input.showVideoMessagesInGallery }),
       ...(input.requireUploadApproval === undefined ? {} : { require_upload_approval: input.requireUploadApproval }),
       require_pin_for_upload: input.requirePinForUpload,
       require_pin_for_gallery: input.requirePinForGallery,
@@ -427,6 +434,19 @@ export async function getEventAnalytics(eventId: string): Promise<EventAnalytics
     storageUsedBytes,
     downloadCount: downloadCount ?? 0,
   };
+}
+
+/** How many video messages guests left for this event (not counting deleted ones). */
+export async function countVideoMessages(eventId: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return 0;
+  const { count } = await admin
+    .from("media_files")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId)
+    .eq("purpose", "message")
+    .is("deleted_at", null);
+  return count ?? 0;
 }
 
 export async function recordEventActivity(input: {

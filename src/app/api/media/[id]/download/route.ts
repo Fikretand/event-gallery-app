@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isEventObjectKey, reportForeignKey } from "@/lib/object-keys";
 import { createSignedDownloadUrl } from "@/lib/storage";
 import { canViewGallery, getMediaById, recordDownload } from "@/lib/events";
+import { isMessageHiddenFromGallery } from "@/lib/video-messages";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +20,9 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
 
     const isOwner = user?.id && media.event.owner_user_id === user.id;
-    const publicAccess = media.hidden_at ? false : await canViewGallery({
+    const hiddenFromGallery =
+      Boolean(media.hidden_at) || isMessageHiddenFromGallery(media, media.event.event_settings);
+    const publicAccess = hiddenFromGallery ? false : await canViewGallery({
       ...media.event,
       event_settings: media.event.event_settings,
     });

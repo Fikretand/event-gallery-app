@@ -220,8 +220,16 @@ These are loaded server-side by Resvg for the poster API, and client-side via
 - Messages arrive hidden like every guest upload. Approved ones get their own
   "Video poruke" block in the public gallery (not in the photo grid, tabs or
   ZIP); the owner has a "Poruke" filter; the live view skips them (silent).
-- Setting `event_settings.allow_video_messages` (default on); card title/body
+- Setting `event_settings.allow_video_messages`, **off by default since
+  2026-11-30** (DB default and `createEvent` both write false); card title/body
   and the gallery heading are in `COPY_FIELDS`.
+- **Private by default (2026-11-30):** `show_video_messages_in_gallery`
+  (default off) decides whether approved messages reach the public gallery.
+  While off, `isMessageHiddenFromGallery` keeps them out of the gallery page,
+  `/api/events/[slug]/media`, single and ZIP download, and reports. The owner
+  watches them in the event's own **"Video poruke" tab**
+  (`(shell)/messages/EventMessages.tsx`, count badge in `EventNav`).
+  Migration `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30).
 
 ### Admin support and partner offers (2026-11-07)
 - **`/admin/support`** (`src/lib/support.ts`, `support-actions.ts`): search
@@ -250,6 +258,24 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   stored https link of a live offer, otherwise home. Table `partner_offers` is
   service role only (migration `round4_partners_and_approval.sql`, applied
   2026-11-07).
+
+### Shop: decorations for paying customers (2026-11-30)
+- **`/admin/shop`** (`src/lib/shop*.ts`, `shop-actions.ts`): products the
+  owner buys in bulk (e.g. Temu) and resells: picture (WebP 900 px in R2 under
+  `shop/<id>/`), pieces bought, total paid, pieces in stock, sale price per
+  piece. Cost per piece and profit are computed (`unitCost`, `unitMargin`,
+  tested), live in the form too. Totals: invested, stock at cost and at sale
+  price, sold, new orders.
+- **Customers:** `ShopSection` ("Dekoracije za vaš događaj") in both
+  dashboards, only for `canUseShop` accounts (paid subscription or admin):
+  active, in-stock products with a quantity + note form. `placeShopOrderAction`
+  stores a request in `shop_orders` (name and price copied); **nothing is
+  charged online**, the owner arranges payment and delivery by email.
+- **Orders** move New → Confirmed → Delivered / Cancelled in /admin/shop.
+  Confirming or delivering takes the pieces out of stock, cancelling puts them
+  back (`stockChangeForStatus`, tested; `stock_reserved` on the order).
+- Tables `shop_products`, `shop_orders`: service role only (round8 migration,
+  applied 2026-11-30). No email on a new order yet.
 
 ### Lead offer: emails for a discount code (2026-11-17)
 - **`/[locale]/popust`** is where the Instagram/TikTok ads land: an email, a
