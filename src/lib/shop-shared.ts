@@ -16,9 +16,18 @@ export type ShopProduct = {
   sale_price: number;
   is_active: boolean;
   sort_order: number;
+  /** Where the customer's card is drawn on the photo, in % of its width/height (left, top) and width. */
+  card_x: number;
+  card_y: number;
+  card_w: number;
+  /** How big the card is printed for this product, e.g. "10 × 15 cm". */
+  print_size: string | null;
   created_at: string;
   updated_at: string;
 };
+
+/** The QR card's proportions (A4 portrait, the editor's 1240 × 1754 canvas). */
+export const CARD_ASPECT = 1754 / 1240;
 
 export const ORDER_STATUSES = ["new", "confirmed", "delivered", "cancelled"] as const;
 export type ShopOrderStatus = (typeof ORDER_STATUSES)[number];
@@ -34,6 +43,10 @@ export type ShopOrder = {
   note: string | null;
   status: ShopOrderStatus;
   stock_reserved: boolean;
+  event_id: string | null;
+  event_title: string | null;
+  /** The customer's card as ordered, for printing (R2, shop-orders/<order id>/…). */
+  card_image_key: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -53,6 +66,25 @@ const SHOP_IMAGE_RE = /^shop\/[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/;
 /** A stored key is signed only when it really is this product's picture. */
 export function isShopImageKey(key: string | null | undefined, productId: string): key is string {
   return typeof key === "string" && SHOP_IMAGE_RE.test(key) && key.startsWith(`shop/${productId}/`);
+}
+
+const ORDER_CARD_RE = /^shop-orders\/[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/;
+
+/** An order's card image key, only inside that order's own folder. */
+export function isOrderCardKey(key: string | null | undefined, orderId: string): key is string {
+  return typeof key === "string" && ORDER_CARD_RE.test(key) && key.startsWith(`shop-orders/${orderId}/`);
+}
+
+/**
+ * The card's box on the product photo, clamped so it never leaves the photo:
+ * left/top/width in % of the photo, height in % of the photo's width (the
+ * card keeps its A4 proportions; the page turns it into a CSS box).
+ */
+export function cardPlacement(product: Pick<ShopProduct, "card_x" | "card_y" | "card_w">) {
+  const w = Math.min(Math.max(Number(product.card_w) || 50, 1), 100);
+  const x = Math.min(Math.max(Number(product.card_x) || 0, 0), 100 - w);
+  const y = Math.min(Math.max(Number(product.card_y) || 0, 0), 100);
+  return { left: x, top: y, width: w };
 }
 
 /** Round to whole fenings (2 decimals) without floating-point drift. */

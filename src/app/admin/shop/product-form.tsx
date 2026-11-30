@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 
 import { PhotoIcon } from "@/components/ui/icons";
 
-import { formatKm, parseMoney, parseQuantity, roundMoney, type ShopProduct } from "@/lib/shop-shared";
+import { CARD_ASPECT, cardPlacement, formatKm, parseMoney, parseQuantity, roundMoney, type ShopProduct } from "@/lib/shop-shared";
 
 type Action = (state: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
 
@@ -41,6 +41,12 @@ export function ProductForm({
   useEffect(() => () => {
     if (picked) URL.revokeObjectURL(picked.url);
   }, [picked]);
+
+  const [cardX, setCardX] = useState(product?.card_x ?? 25);
+  const [cardY, setCardY] = useState(product?.card_y ?? 12);
+  const [cardW, setCardW] = useState(product?.card_w ?? 50);
+  const place = cardPlacement({ card_x: cardX, card_y: cardY, card_w: cardW });
+  const photo = picked?.url ?? (removeImage ? null : imageUrl ?? null);
 
   const qty = parseQuantity(bought);
   const total = parseMoney(paid);
@@ -203,6 +209,64 @@ export function ProductForm({
           </label>
         ) : null}
       </div>
+
+      <fieldset className="space-y-3">
+        <legend className="field-label">Customer&apos;s card on the photo</legend>
+        <p className="field-hint">
+          Customers see this product with their own QR card drawn on the photo, here. Move the box onto the spot where the card sits in the holder.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-[minmax(0,240px)_minmax(0,1fr)] sm:items-start">
+          <div className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-image)] border border-rule bg-paper-2">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            ) : (
+              <span className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-muted">Add a picture first</span>
+            )}
+            <span
+              aria-hidden="true"
+              className="absolute flex items-center justify-center border-2 border-accent bg-card/90 text-xs font-semibold text-accent shadow-sm"
+              style={{
+                left: `${place.left}%`,
+                top: `${place.top}%`,
+                width: `${place.width}%`,
+                height: `${place.width * CARD_ASPECT}%`,
+              }}
+            >
+              Card
+            </span>
+          </div>
+          <div className="space-y-3">
+            {([
+              ["cardX", "From the left", cardX, setCardX],
+              ["cardY", "From the top", cardY, setCardY],
+              ["cardW", "Card width", cardW, setCardW],
+            ] as const).map(([name, label, value, set]) => (
+              <label key={name} className="flex flex-col gap-1">
+                <span className="flex justify-between text-sm text-ink-2">
+                  {label}
+                  <span className="num">{Math.round(value)}%</span>
+                </span>
+                <input
+                  type="range"
+                  name={name}
+                  min={name === "cardW" ? 5 : 0}
+                  max={100}
+                  step={0.5}
+                  value={value}
+                  onChange={(e) => set(Number(e.target.value))}
+                  className="w-full accent-[var(--color-accent)]"
+                />
+              </label>
+            ))}
+            <label className="flex flex-col gap-1.5">
+              <span className="field-label">Printed card size (optional)</span>
+              <input name="printSize" maxLength={40} defaultValue={product?.print_size ?? ""} placeholder="e.g. 10 × 15 cm" className="field" />
+              <span className="field-hint">Shown to the customer and on the order, so you print the right size.</span>
+            </label>
+          </div>
+        </div>
+      </fieldset>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="check-row">

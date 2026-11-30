@@ -1,5 +1,5 @@
 import { hasActiveSubscription } from "@/lib/billing";
-import { isShopImageKey, type ShopOrder, type ShopProduct } from "@/lib/shop-shared";
+import { isOrderCardKey, isShopImageKey, type ShopOrder, type ShopProduct } from "@/lib/shop-shared";
 import { createSignedDownloadUrl } from "@/lib/storage";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { UserRecord } from "@/lib/types";
@@ -18,7 +18,14 @@ function admin() {
 
 /** Money columns come back as numbers or numeric strings; keep them numbers. */
 function normalizeProduct(row: ShopProduct): ShopProduct {
-  return { ...row, total_paid: Number(row.total_paid), sale_price: Number(row.sale_price) };
+  return {
+    ...row,
+    total_paid: Number(row.total_paid),
+    sale_price: Number(row.sale_price),
+    card_x: Number(row.card_x ?? 25),
+    card_y: Number(row.card_y ?? 12),
+    card_w: Number(row.card_w ?? 50),
+  };
 }
 
 function normalizeOrder(row: ShopOrder): ShopOrder {
@@ -103,13 +110,12 @@ export async function listAllOrders(limit = 200): Promise<ShopOrder[]> {
   return ((data ?? []) as ShopOrder[]).map(normalizeOrder);
 }
 
-export async function listOrdersForUser(userId: string, limit = 20): Promise<ShopOrder[]> {
+export async function listOrdersForUser(userId: string, limit = 20, eventId?: string): Promise<ShopOrder[]> {
   const client = admin();
   if (!client) return [];
-  const { data, error } = await client
-    .from("shop_orders")
-    .select("*")
-    .eq("user_id", userId)
+  let query = client.from("shop_orders").select("*").eq("user_id", userId);
+  if (eventId) query = query.eq("event_id", eventId);
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) {
@@ -117,4 +123,16 @@ export async function listOrdersForUser(userId: string, limit = 20): Promise<Sho
     return [];
   }
   return ((data ?? []) as ShopOrder[]).map(normalizeOrder);
+}
+
+/** Signed links to the cards customers ordered, by order id (admin only). */
+export async function orderCardUrls(orders: ShopOrder[]): Promise<Map<string, string>> {
+  const entries = await Promise.all(
+    orders.map(async (order) => {
+      if (!isOrderCardKey(order.card_image_key, order.id)) return null;
+      const url = await createSignedDownloadUrl(order.card_image_key, `kartica-${order.id.slice(0, 8)}.png`).catch(() => null);
+      return url ? ([order.id, url] as const) : null;
+    }),
+  );
+  return new Map(entries.filter((entry): entry is readonly [string, string] => entry !== null));
 }

@@ -179,7 +179,12 @@ export async function CoupleDashboard({
               {d.fullManageBtn}
             </Link>
           </section>
-          <ShopSection profile={profile} locale={locale} className="mt-[var(--space-xl)]" />
+          <ShopSection
+            profile={profile}
+            locale={locale}
+            qrHref={`${localePrefix(locale)}/dashboard/events/${event.slug}/qr`}
+            className="mt-[var(--space-xl)]"
+          />
           <PartnerOffers placement="couple_dashboard" locale={locale} className="mt-[var(--space-xl)] max-w-xl" />
         </section>
       </main>

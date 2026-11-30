@@ -7,6 +7,7 @@ import {
   listAllOrders,
   listAllProducts,
   marginPercent,
+  orderCardUrls,
   roundMoney,
   unitCost,
   unitMargin,
@@ -28,6 +29,7 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
   await requireAdminPage();
   const { saved } = await searchParams;
   const [products, orders] = await Promise.all([listAllProducts().then(withImageUrls), listAllOrders()]);
+  const cardUrls = await orderCardUrls(orders);
 
   const invested = roundMoney(products.reduce((sum, p) => sum + p.total_paid, 0));
   const stockCost = roundMoney(products.reduce((sum, p) => sum + unitCost(p) * p.stock_quantity, 0));
@@ -43,7 +45,7 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
         <div>
           <h1 className="app-title text-ink">Shop</h1>
           <p className="mt-1 max-w-2xl text-ink-2">
-            Products in stock and what customers ordered. Accounts with a paid plan see the active, in-stock products in their dashboard as &quot;Dekoracije za vaš događaj&quot; and can send an order. Nothing is charged online: you get in touch to arrange payment and delivery.
+            Products in stock and what customers ordered. Stands and holders sold with the customer&apos;s own QR card in them. Customers with a paid plan see each active, in-stock product on their event&apos;s QR card page, drawn with their card where you placed it, and order there; the order comes with their card as a PNG to print. Nothing is charged online: you get in touch to arrange payment and delivery.
           </p>
         </div>
         <Link href="/admin/shop/new" className="btn btn-primary">
@@ -152,6 +154,13 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
           <ul className="border-t border-rule">
             {orders.map((order) => (
               <li key={order.id} className="flex flex-col gap-3 border-b border-rule py-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 gap-4">
+                {cardUrls.get(order.id) ? (
+                  <a href={cardUrls.get(order.id)} target="_blank" rel="noopener noreferrer" className="shrink-0" title="Open the card to print">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={cardUrls.get(order.id)} alt="Customer's card" className="aspect-[1240/1754] w-20 rounded-[var(--radius-inner)] border border-rule object-cover" />
+                  </a>
+                ) : null}
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-ink">
@@ -180,7 +189,16 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
                     ) : null}
                   </p>
                   {order.note ? <p className="mt-1 max-w-2xl whitespace-pre-line text-ink">&ldquo;{order.note}&rdquo;</p> : null}
-                  <p className="meta mt-1">{day(order.created_at)}</p>
+                  <p className="meta mt-1">
+                    {day(order.created_at)}
+                    {order.event_title ? `, event: ${order.event_title}` : ""}
+                  </p>
+                  {cardUrls.get(order.id) ? (
+                    <a href={cardUrls.get(order.id)} className="btn btn-sm btn-secondary mt-2">
+                      Download card for printing
+                    </a>
+                  ) : null}
+                </div>
                 </div>
                 <OrderStatusSelect orderId={order.id} status={order.status} />
               </li>

@@ -167,7 +167,16 @@ export async function DashboardHome({
             })}
           />
         )}
-        <ShopSection profile={profile} locale={locale} className="mt-[var(--space-2xl)]" />
+        <ShopSection
+          profile={profile}
+          locale={locale}
+          qrHref={(() => {
+            // One active event: link straight to its card. Several: the owner picks one.
+            const active = events.filter((event) => getEventLifecycleStatus(event) === "active");
+            return active.length === 1 ? `${prefix}/dashboard/events/${active[0].slug}/qr` : null;
+          })()}
+          className="mt-[var(--space-2xl)]"
+        />
         <PartnerOffers placement="photographer_dashboard" locale={locale} className="mt-[var(--space-2xl)] max-w-xl" />
       </section>
     </main>

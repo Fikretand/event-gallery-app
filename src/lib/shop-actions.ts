@@ -11,6 +11,7 @@ import {
   MAX_ORDER_QUANTITY,
   ORDER_STATUSES,
   canUseShop,
+  cardPlacement,
   getProduct,
   isShopImageKey,
   parseMoney,
@@ -44,6 +45,10 @@ type ProductInput = {
   sale_price: number;
   is_active: boolean;
   sort_order: number;
+  card_x: number;
+  card_y: number;
+  card_w: number;
+  print_size: string | null;
 };
 
 function readProduct(formData: FormData, isNew: boolean): { value?: ProductInput; error?: string } {
@@ -73,8 +78,19 @@ function readProduct(formData: FormData, isNew: boolean): { value?: ProductInput
       sale_price: salePrice,
       is_active: formData.get("isActive") === "on",
       sort_order: Number.parseInt(text("sortOrder", 6), 10) || 0,
+      ...cardPlacementInput(formData),
+      print_size: text("printSize", 40) || null,
     },
   };
+}
+
+function cardPlacementInput(formData: FormData) {
+  const percent = (name: string, fallback: number) => {
+    const value = Number(formData.get(name));
+    return Number.isFinite(value) ? Math.round(Math.min(Math.max(value, 0), 100) * 100) / 100 : fallback;
+  };
+  const place = cardPlacement({ card_x: percent("cardX", 25), card_y: percent("cardY", 12), card_w: Math.max(percent("cardW", 50), 1) });
+  return { card_x: place.left, card_y: place.top, card_w: place.width };
 }
 
 /** Resize the uploaded picture to a 900 px WebP under shop/<id>/ and return its key. */
@@ -215,12 +231,17 @@ export async function setShopOrderStatusAction(orderId: string, status: ShopOrde
 
 export type PlaceOrderState = { error?: string; ok?: boolean } | undefined;
 
+const CARD_MAX_BYTES = 5 * 1024 * 1024; // under the 6 MB server-action body limit
+
 /**
- * A customer asks for pieces of one product. Nothing is charged here: the
- * order lands in /admin/shop and the admin gets in touch to arrange payment
- * and delivery. Only accounts that paid for a plan may order.
+ * A customer orders pieces of one product with their own QR card in it, from
+ * their event's QR card page. The card arrives as the PNG their browser drew
+ * (the same image as the card download) and is stored with the order for
+ * printing. Nothing is charged here: the order lands in /admin/shop and the
+ * admin gets in touch about payment and delivery. Only the event's owner, on
+ * a paid plan, may order.
  */
-export async function placeShopOrderAction(productId: string, _state: PlaceOrderState, formData: FormData): Promise<PlaceOrderState> {
+export async function placeShopOrderAction(productId: string, slug: string, formData: FormData): Promise<PlaceOrderState> {
   const { user } = await getRequiredUser();
   const admin = createSupabaseAdminClient();
   if (!admin) return { error: "unavailable" };
@@ -232,6 +253,15 @@ export async function placeShopOrderAction(productId: string, _state: PlaceOrder
     .maybeSingle();
   if (!canUseShop(profile as Pick<UserRecord, "role" | "subscription_status"> | null)) return { error: "not_allowed" };
 
+  // The event must be this user's own; the slug comes from the page.
+  const { data: event } = await admin
+    .from("events")
+    .select("id, title, owner_user_id")
+    .eq("slug", slug)
+    .eq("owner_user_id", user.id)
+    .maybeSingle();
+  if (!event) return { error: "unavailable" };
+
   const quantity = parseQuantity(String(formData.get("quantity") ?? ""));
   if (!quantity || quantity < 1 || quantity > MAX_ORDER_QUANTITY) return { error: "quantity" };
 
@@ -239,9 +269,28 @@ export async function placeShopOrderAction(productId: string, _state: PlaceOrder
   if (!product || !product.is_active || product.sale_price <= 0) return { error: "unavailable" };
   if (quantity > product.stock_quantity) return { error: "stock" };
 
+  // The card for printing: must be a real image, re-encoded so nothing else rides along.
+  const cardFile = formData.get("card");
+  if (!(cardFile instanceof File) || cardFile.size === 0 || cardFile.size > CARD_MAX_BYTES) return { error: "card" };
+  let cardPng: Buffer;
+  try {
+    cardPng = await sharp(Buffer.from(await cardFile.arrayBuffer()))
+      .resize(2480, 2480, { fit: "inside", withoutEnlargement: true })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+  } catch {
+    return { error: "card" };
+  }
+
+  const orderId = randomUUID();
+  const cardKey = `shop-orders/${orderId}/kartica.png`;
+  const stored = await putStoredObject(cardKey, cardPng, "image/png");
+  if (!stored) return { error: "failed" };
+
   const note = String(formData.get("note") ?? "").trim().slice(0, 600) || null;
 
   const { error } = await admin.from("shop_orders").insert({
+    id: orderId,
     product_id: product.id,
     product_name: product.name,
     unit_price: product.sale_price,
@@ -249,11 +298,16 @@ export async function placeShopOrderAction(productId: string, _state: PlaceOrder
     user_id: user.id,
     customer_email: (profile as { email?: string | null } | null)?.email ?? user.email ?? null,
     note,
+    event_id: event.id,
+    event_title: event.title,
+    card_image_key: cardKey,
   });
   if (error) {
     console.error("[shop] order failed", error.message);
+    await deleteStoredObject(cardKey).catch(() => {});
     return { error: "failed" };
   }
   revalidatePath("/admin/shop");
+  revalidatePath("/", "layout");
   return { ok: true };
 }

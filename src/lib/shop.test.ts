@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cardPlacement,
   formatKm,
+  isOrderCardKey,
   isShopImageKey,
   marginPercent,
   parseMoney,
@@ -80,5 +82,21 @@ describe("isShopImageKey", () => {
 describe("formatKm", () => {
   it("uses a decimal comma", () => {
     expect(formatKm(15.2)).toMatch(/^15,20\sKM$/);
+  });
+});
+
+describe("cardPlacement", () => {
+  it("keeps the card inside the photo", () => {
+    expect(cardPlacement({ card_x: 25, card_y: 12, card_w: 50 })).toEqual({ left: 25, top: 12, width: 50 });
+    expect(cardPlacement({ card_x: 90, card_y: 5, card_w: 40 })).toEqual({ left: 60, top: 5, width: 40 });
+    expect(cardPlacement({ card_x: -5, card_y: 150, card_w: 0 })).toEqual({ left: 0, top: 100, width: 50 });
+  });
+});
+
+describe("isOrderCardKey", () => {
+  it("only accepts the order's own folder", () => {
+    expect(isOrderCardKey(`shop-orders/${id}/card.png`, id)).toBe(true);
+    expect(isOrderCardKey(`shop-orders/${id}/card.png`, "other")).toBe(false);
+    expect(isOrderCardKey(`shop/${id}/card.png`, id)).toBe(false);
   });
 });

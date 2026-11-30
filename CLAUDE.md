@@ -259,23 +259,40 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   service role only (migration `round4_partners_and_approval.sql`, applied
   2026-11-07).
 
-### Shop: decorations for paying customers (2026-11-30)
+### Shop: the customer's QR card, printed, in a stand (2026-11-30)
+- **Not a separate catalogue:** it sells holders and stands **with the
+  customer's own QR card from the editor in them**. The owner's words: "ne
+  prodajemo nešto skroz deseto, nego spajamo sa ovim što već imamo".
 - **`/admin/shop`** (`src/lib/shop*.ts`, `shop-actions.ts`): products the
-  owner buys in bulk (e.g. Temu) and resells: picture (WebP 900 px in R2 under
+  owner buys in bulk (e.g. Temu): picture (WebP 900 px in R2 under
   `shop/<id>/`), pieces bought, total paid, pieces in stock, sale price per
-  piece. Cost per piece and profit are computed (`unitCost`, `unitMargin`,
-  tested), live in the form too. Totals: invested, stock at cost and at sale
-  price, sold, new orders.
-- **Customers:** `ShopSection` ("Dekoracije za vaš događaj") in both
-  dashboards, only for `canUseShop` accounts (paid subscription or admin):
-  active, in-stock products with a quantity + note form. `placeShopOrderAction`
-  stores a request in `shop_orders` (name and price copied); **nothing is
-  charged online**, the owner arranges payment and delivery by email.
+  piece, **where the card sits on the photo** (`card_x/y/w`, % of the square
+  photo, set with sliders over a live preview; `cardPlacement` clamps it) and
+  the printed card size. Cost per piece and profit are computed (`unitCost`,
+  `unitMargin`, tested). Orders show the event and the customer's card
+  (thumbnail + "Download card for printing").
+- **Customers order on the event's QR card page** (`/dashboard/events/[slug]/qr`,
+  section `#stalci` in `qr-card-overview.tsx`, data from `EventQr.tsx`), only
+  when `canUseShop` (paid subscription or admin). Each product is drawn with
+  the card the browser renders there (this device's draft, else the first
+  template) laid over the photo. Ordering renders the card at 1240 px
+  (`renderCardImage` ×1) and sends it with the order; `placeShopOrderAction`
+  checks plan, event ownership (slug + owner), stock, re-encodes the PNG with
+  sharp and stores it at `shop-orders/<order id>/kartica.png`
+  (`isOrderCardKey`). **Nothing is charged online**; the owner arranges payment
+  and delivery by email. Card drafts live in localStorage, so the order is
+  the only server copy of the card.
+- **Dashboards** (`ShopSection`) only point there: a card with up to three
+  product photos and "Pogledaj sa mojom karticom" (couple: their event;
+  photographer: the one active event, else "Otvorite događaj, pa QR
+  kartica"), plus the customer's orders. Admins see why it is empty.
 - **Orders** move New → Confirmed → Delivered / Cancelled in /admin/shop.
   Confirming or delivering takes the pieces out of stock, cancelling puts them
   back (`stockChangeForStatus`, tested; `stock_reserved` on the order).
-- Tables `shop_products`, `shop_orders`: service role only (round8 migration,
-  applied 2026-11-30). No email on a new order yet.
+- Tables `shop_products`, `shop_orders`: service role only. Migrations
+  `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
+  `round8b_shop_card_orders.sql` (card placement, event and card on orders).
+  No email on a new order yet.
 
 ### Lead offer: emails for a discount code (2026-11-17)
 - **`/[locale]/popust`** is where the Instagram/TikTok ads land: an email, a

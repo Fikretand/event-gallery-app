@@ -1236,6 +1236,12 @@ export interface Dict {
     title: string;
     body: string;
     perPiece: string;
+    printSize: string; // {{size}}
+    withYourCard: string;
+    errorCard: string;
+    teaserBody: string;
+    teaserCta: string;
+    teaserPickEvent: string;
     inStock: string; // {{count}}
     quantity: string;
     note: string;
