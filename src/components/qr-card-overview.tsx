@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { ShopOrderCard, type ShopCardProduct, type ShopCardStrings } from "@/components/shop-order-card";
 import type { Dict } from "@/lib/i18n/index";
-import { CARD_PRESETS } from "@/lib/qr-card-editor/presets";
+import { CARD_PRESETS, VISIBLE_PRESETS } from "@/lib/qr-card-editor/presets";
 import { edgeColor } from "@/lib/shop-shared";
 import {
   downloadCardPdf,
@@ -88,7 +88,7 @@ export function QrCardOverview({
       } catch {
         if (!cancelled) setFailed(true);
       }
-      for (const preset of CARD_PRESETS) {
+      for (const preset of VISIBLE_PRESETS) {
         if (cancelled) return;
         try {
           const url = await renderCardImage({ preset }, card, 0.16);
@@ -178,6 +178,29 @@ export function QrCardOverview({
         </div>
       </section>
 
+      <section className="border-t border-rule pt-[var(--space-lg)] first:border-t-0 first:pt-0">
+        <h3 className="app-section-title text-ink">{s.templatesTitle}</h3>
+        <p className="mt-1.5 text-sm leading-6 text-ink-2">{s.templatesBody}</p>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {VISIBLE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => openTemplate(preset.id)}
+              className="group text-left"
+            >
+              <span className="block aspect-[1240/1754] overflow-hidden rounded-[var(--radius-inner)] border border-rule bg-paper-2 transition-colors duration-[var(--dur-micro)] group-hover:border-ink-2">
+                {thumbs[preset.id] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={thumbs[preset.id]} alt="" className="h-full w-full object-cover" />
+                ) : null}
+              </span>
+              <span className="mt-1.5 block truncate text-sm font-medium text-ink-2">{preset.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {shop && (shop.products.length > 0 || shop.myOrders.items.length > 0) ? (
         <section id="stalci" className="scroll-mt-24 border-t border-rule pt-[var(--space-lg)]">
           <h3 className="app-section-title text-ink">{shop.title}</h3>
@@ -197,6 +220,7 @@ export function QrCardOverview({
               ))}
             </ul>
           ) : null}
+
           {shop.myOrders.items.length > 0 ? (
             <div className="mt-6">
               <h4 className="font-semibold text-ink">{shop.myOrders.title}</h4>
@@ -214,29 +238,6 @@ export function QrCardOverview({
           ) : null}
         </section>
       ) : null}
-
-      <section className="border-t border-rule pt-[var(--space-lg)] first:border-t-0 first:pt-0">
-        <h3 className="app-section-title text-ink">{s.templatesTitle}</h3>
-        <p className="mt-1.5 text-sm leading-6 text-ink-2">{s.templatesBody}</p>
-        <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-          {CARD_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => openTemplate(preset.id)}
-              className="group text-left"
-            >
-              <span className="block aspect-[1240/1754] overflow-hidden rounded-[var(--radius-inner)] border border-rule bg-paper-2 transition-colors duration-[var(--dur-micro)] group-hover:border-ink-2">
-                {thumbs[preset.id] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={thumbs[preset.id]} alt="" className="h-full w-full object-cover" />
-                ) : null}
-              </span>
-              <span className="mt-1.5 block truncate text-sm font-medium text-ink-2">{preset.name}</span>
-            </button>
-          ))}
-        </div>
-      </section>
 
       <section className="border-t border-rule pt-[var(--space-lg)] first:border-t-0 first:pt-0">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">

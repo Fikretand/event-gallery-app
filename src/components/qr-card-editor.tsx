@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { CANVAS_BLACK, CANVAS_INK, CANVAS_PAPER, CANVAS_WHITE, GUIDE_COLOR, HANDLE_ACCENT, SWATCHES } from "@/lib/qr-card-editor/colors";
 import type { Dict } from "@/lib/i18n/index";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, CARD_PRESETS, type CardPreset } from "@/lib/qr-card-editor/presets";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, CARD_PRESETS, VISIBLE_PRESETS, type CardPreset } from "@/lib/qr-card-editor/presets";
 import { computeSnap, snapAngle, type Box, type Guide } from "@/lib/qr-card-editor/snap";
 import {
   buildPresetObject,
@@ -646,7 +646,7 @@ export function QrCardEditor({
       setStatus("ready");
 
       // Template thumbnails, one at a time after the editor is usable.
-      for (const preset of CARD_PRESETS) {
+      for (const preset of VISIBLE_PRESETS) {
         if (cancelled) return;
         try {
           const url = await renderCardImage({ preset }, ctxRef.current, 0.16);
@@ -959,7 +959,7 @@ export function QrCardEditor({
   const templatesBody = (compact: boolean) => (
     <div>
       <div className={compact ? "flex gap-2 overflow-x-auto pb-1" : "grid grid-cols-2 gap-2"}>
-        {CARD_PRESETS.map((p) => (
+        {VISIBLE_PRESETS.map((p) => (
           <button
             key={p.id}
             type="button"

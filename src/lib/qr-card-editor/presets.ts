@@ -667,5 +667,19 @@ export const CARD_PRESETS: CardPreset[] = [
   directionVintage,
 ];
 
+/**
+ * The templates people choose from, in this order (2026-12-02: the owner
+ * asked for 3-4 instead of ten). The others stay defined so a draft that
+ * started from one still opens; they are just not offered any more. The
+ * first one is the default card everywhere.
+ */
+export const VISIBLE_PRESET_IDS = ["wedding-classic", "wedding-arch", "wedding-botanical", "minimal-modern"] as const;
+
+export const VISIBLE_PRESETS: CardPreset[] = VISIBLE_PRESET_IDS.map((id) => {
+  const preset = CARD_PRESETS.find((p) => p.id === id);
+  if (!preset) throw new Error(`Unknown card template ${id}`);
+  return preset;
+});
+
 export const CANVAS_WIDTH = 1240;
 export const CANVAS_HEIGHT = 1754;

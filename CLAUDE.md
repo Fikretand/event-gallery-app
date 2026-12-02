@@ -449,8 +449,11 @@ Every page exists in both `/dashboard/...` (English default) and
   rotate, font picker, bold/italic, colour picker, font-size slider, layer
   reorder, delete, +text, +image, +shapes (rect/circle/line). Undo/redo,
   centre-snap guides, localStorage draft autosave + reset, and a mobile
-  layout (bottom sheets). **10 templates** across event types — see
-  `src/lib/qr-card-editor/presets.ts`, geometry-guarded by `presets.test.ts`.
+  layout (bottom sheets). **10 templates** are defined (geometry-guarded by
+  `presets.test.ts`), but since 2026-12-02 only **4 are offered**
+  (`VISIBLE_PRESET_IDS` in `src/lib/qr-card-editor/presets.ts`: classic,
+  arch, botanical, minimal; owner's call). Hidden ones stay so old drafts open.
+  The event's QR card page reads: card, templates, stands (`#stalci`), plain QR.
   Export at A4 300 DPI PNG or PDF.
 
 ### Payments — Whop (preferred) + Payhip (fallback)
