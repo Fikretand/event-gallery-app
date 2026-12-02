@@ -291,7 +291,7 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   back (`stockChangeForStatus`, tested; `stock_reserved` on the order).
 - Tables `shop_products`, `shop_orders`: service role only. Migrations
   `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
-  `round8b_shop_card_orders.sql` (card placement, event and card on orders).
+  `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02).
   No email on a new order yet.
 
 ### Lead offer: emails for a discount code (2026-11-17)
