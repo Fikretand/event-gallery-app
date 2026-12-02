@@ -479,6 +479,7 @@ export const dict: Dict = {
         navGallery: "Galerija",
         navSettings: "Postavke",
         navMessages: "Video poruke",
+        navStands: "Kartica na stalku",
         messagesTitle: "Video poruke",
         messagesBody: "Kratki videi koje su vam gosti snimili sa stranice za slanje. Vaši su: završna galerija ih prikazuje samo ako to uključite u Postavkama.",
         messagesEmpty: "Još nema video poruka. Čim ih gosti snime, pojavit će se ovdje.",

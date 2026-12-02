@@ -155,3 +155,23 @@ export async function orderCardUrls(orders: ShopOrder[]): Promise<Map<string, st
   );
   return new Map(entries.filter((entry): entry is readonly [string, string] => entry !== null));
 }
+
+export type OrderCustomer = { name: string | null; phone: string | null; email: string | null };
+
+/** Name, phone and email from each ordering account's profile (admin only). */
+export async function orderCustomers(orders: ShopOrder[]): Promise<Map<string, OrderCustomer>> {
+  const client = admin();
+  const ids = [...new Set(orders.map((order) => order.user_id).filter((id): id is string => Boolean(id)))];
+  if (!client || ids.length === 0) return new Map();
+  const { data, error } = await client.from("users").select("id, full_name, phone, email").in("id", ids);
+  if (error) {
+    console.error("[shop] order customers failed", error.message);
+    return new Map();
+  }
+  return new Map(
+    (data ?? []).map((row: { id: string; full_name: string | null; phone: string | null; email: string | null }) => [
+      row.id,
+      { name: row.full_name, phone: row.phone, email: row.email },
+    ]),
+  );
+}

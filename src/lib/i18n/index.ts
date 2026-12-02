@@ -500,6 +500,7 @@ export interface Dict {
         navGallery: string;
         navSettings: string;
         navMessages: string;
+        navStands: string;
         messagesTitle: string;
         messagesBody: string;
         messagesEmpty: string;

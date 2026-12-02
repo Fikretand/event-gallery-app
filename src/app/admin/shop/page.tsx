@@ -8,6 +8,7 @@ import {
   listAllProducts,
   marginPercent,
   orderCardUrls,
+  orderCustomers,
   roundMoney,
   unitCost,
   unitMargin,
@@ -29,7 +30,7 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
   await requireAdminPage();
   const { saved } = await searchParams;
   const [products, orders] = await Promise.all([listAllProducts().then(withImageUrls), listAllOrders()]);
-  const cardUrls = await orderCardUrls(orders);
+  const [cardUrls, customers] = await Promise.all([orderCardUrls(orders), orderCustomers(orders)]);
 
   const invested = roundMoney(products.reduce((sum, p) => sum + p.total_paid, 0));
   const stockCost = roundMoney(products.reduce((sum, p) => sum + unitCost(p) * p.stock_quantity, 0));
@@ -60,23 +61,36 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
                     </span>
                   </div>
                   <p className="mt-1 text-ink-2">
-                    <span className="num">{formatKm(order.unit_price * order.quantity)}</span> ({formatKm(order.unit_price)} each).{" "}
-                    {order.customer_email ? (
-                      <a href={`mailto:${order.customer_email}`} className="underline">
-                        {order.customer_email}
-                      </a>
-                    ) : (
-                      "Account deleted"
-                    )}
-                    {order.user_id ? (
-                      <>
-                        {" "}
-                        <Link href={`/admin/users/${order.user_id}`} className="underline">
-                          Account
-                        </Link>
-                      </>
-                    ) : null}
+                    <span className="num">{formatKm(order.unit_price * order.quantity)}</span> ({formatKm(order.unit_price)} each)
                   </p>
+                  {(() => {
+                    const who = order.user_id ? customers.get(order.user_id) : undefined;
+                    const email = who?.email ?? order.customer_email;
+                    return (
+                      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink">
+                        <span className="font-semibold">{who?.name || "No name on the profile"}</span>
+                        {who?.phone ? (
+                          <a href={`tel:${who.phone.replace(/[^+\d]/g, "")}`} className="num underline">
+                            {who.phone}
+                          </a>
+                        ) : (
+                          <span className="text-muted">No phone on the profile</span>
+                        )}
+                        {email ? (
+                          <a href={`mailto:${email}`} className="underline">
+                            {email}
+                          </a>
+                        ) : (
+                          <span className="text-muted">Account deleted</span>
+                        )}
+                        {order.user_id ? (
+                          <Link href={`/admin/users/${order.user_id}`} className="underline">
+                            Account
+                          </Link>
+                        ) : null}
+                      </p>
+                    );
+                  })()}
                   {order.note ? <p className="mt-1 max-w-2xl whitespace-pre-line text-ink">&ldquo;{order.note}&rdquo;</p> : null}
                   <p className="meta mt-1">
                     {day(order.created_at)}

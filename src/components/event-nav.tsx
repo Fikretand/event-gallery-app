@@ -6,13 +6,14 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type EventSection = "overview" | "gallery" | "messages" | "qr" | "settings";
+export type EventSection = "overview" | "gallery" | "messages" | "qr" | "stands" | "settings";
 
 type NavStrings = {
   menuLabel: string;
   navOverview: string;
   navGallery: string;
   navMessages: string;
+  navStands: string;
   navQrCard: string;
   navSettings: string;
   navPreview: string;
@@ -31,6 +32,12 @@ const ICONS: Record<EventSection | "preview", ReactNode> = {
     <>
       <rect x="3.5" y="6" width="12.5" height="12" rx="2.5" />
       <path d="M16 10.5l4.5-2.5v8L16 13.5" />
+    </>
+  ),
+  stands: (
+    <>
+      <rect x="7" y="3.5" width="10" height="13" rx="1.2" />
+      <path d="M5 20.5h14M9 16.5l-2 4M15 16.5l2 4" />
     </>
   ),
   settings: <path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4.5v5M8 14.5v5" />,
@@ -67,6 +74,7 @@ export function EventNav({
   galleryUrl,
   galleryCount,
   messageCount = 0,
+  showStands = false,
   strings: l,
 }: {
   /** e.g. "/bs/dashboard/events/vjencanje" */
@@ -75,6 +83,8 @@ export function EventNav({
   galleryCount: number;
   /** Video messages from guests, shown as a badge on their tab. */
   messageCount?: number;
+  /** Shop accounts get a "Stalci" tab (the card in stands, orders). */
+  showStands?: boolean;
   strings: NavStrings;
 }) {
   const pathname = usePathname() ?? "";
@@ -82,7 +92,9 @@ export function EventNav({
     ? "gallery"
     : pathname.endsWith("/messages")
       ? "messages"
-      : pathname.endsWith("/qr") || pathname.includes("/qr/")
+      : pathname.endsWith("/qr/stalci")
+        ? "stands"
+        : pathname.endsWith("/qr")
       ? "qr"
       : pathname.endsWith("/settings")
         ? "settings"
@@ -93,6 +105,7 @@ export function EventNav({
     { key: "gallery", label: l.navGallery, href: `${base}/gallery`, badge: galleryCount },
     { key: "messages", label: l.navMessages, href: `${base}/messages`, badge: messageCount || undefined },
     { key: "qr", label: l.navQrCard, href: `${base}/qr` },
+    ...(showStands ? [{ key: "stands" as const, label: l.navStands, href: `${base}/qr/stalci` }] : []),
     { key: "settings", label: l.navSettings, href: `${base}/settings` },
   ];
 

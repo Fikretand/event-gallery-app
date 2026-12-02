@@ -476,6 +476,7 @@ export const dict: Dict = {
         navGallery: "Gallery",
         navSettings: "Settings",
         navMessages: "Video messages",
+        navStands: "Card on a stand",
         messagesTitle: "Video messages",
         messagesBody: "Short videos your guests recorded for you from the upload page. They are yours: the final gallery shows them only if you turn that on in Settings.",
         messagesEmpty: "No video messages yet. Once guests record one, it appears here.",
