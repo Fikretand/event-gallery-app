@@ -273,8 +273,8 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   (thumbnail, **"Card PDF for printing"** at the product's print size via
   `/api/admin/shop/orders/[id]/card-pdf` (admin only, `shop-print.ts`,
   A4 when the size is not readable), and "Card PNG").
-- **Customers order on the event's QR card page** (`/dashboard/events/[slug]/qr`,
-  section `#stalci` in `qr-card-overview.tsx`, data from `EventQr.tsx`), only
+- **Customers order on the event's stands page** (`/dashboard/events/[slug]/qr/stalci`,
+  `card-stands.tsx`, data from `EventStands.tsx` + `src/lib/card-shop.ts`), only
   when `canUseShop` (paid subscription or admin). Each product is drawn with
   the card the browser renders there (this device's draft, else the first
   template) laid over the photo. Ordering renders the card at 1240 px
@@ -453,7 +453,16 @@ Every page exists in both `/dashboard/...` (English default) and
   `presets.test.ts`), but since 2026-12-02 only **4 are offered**
   (`VISIBLE_PRESET_IDS` in `src/lib/qr-card-editor/presets.ts`: classic,
   arch, botanical, minimal; owner's call). Hidden ones stay so old drafts open.
-  The event's QR card page reads: card, templates, stands (`#stalci`), plain QR.
+  "Minimal" is deep green on purpose, so the four are not all cream.
+  The event's QR card page reads: card (with a "Pogledaj karticu na stalku"
+  button for shop accounts), templates, plain QR. Choosing a template over an
+  edited card asks in an in-page `ConfirmDialog`, not `window.confirm`.
+- **Saved card (2026-12-02, round8d):** the editor's **"Sačuvaj karticu"**
+  stores the card on `events.qr_card` / `qr_card_saved_at`
+  (`saveQrCardAction`, owner-only, service role, ≤ 4 MB) besides this
+  browser's autosaved draft (now stamped `savedAt`). Every reader (editor,
+  QR page, stands page, orders) takes the newer of the two (`pickCard`,
+  tested; `useEventCard` on the client), so a card opens on any device.
   Export at A4 300 DPI PNG or PDF.
 
 ### Payments — Whop (preferred) + Payhip (fallback)

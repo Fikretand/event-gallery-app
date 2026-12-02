@@ -595,13 +595,15 @@ const directionAnniversary: CardPreset = {
 };
 
 // ── Direction I – Minimal, left-aligned editorial ──────────────────────────
-const M_BG = "#FBFAF8";
-const M_INK = "#1A1A1A";
-const M_BODY = "#6B6B6B";
+// Deep green on purpose: one of the four offered templates is dark, so the
+// choice is not four cream cards (owner, 2026-12-02).
+const M_BG = "#2F463C";
+const M_INK = "#F3EBDD";
+const M_BODY = "#CDBFA3";
 
 const directionMinimal: CardPreset = {
   id: "minimal-modern",
-  name: "Minimal – moderno",
+  name: "Minimal – tamno zeleno",
   background: M_BG,
   objects: [
     { kind: "text", left: 150, top: 200, width: 940, text: "{{title}}", fontFamily: SANS, fontWeight: 500, fontSize: 28, fill: M_INK, textAlign: "left", charSpacing: 420, template: true },

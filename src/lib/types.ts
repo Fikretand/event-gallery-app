@@ -50,6 +50,9 @@ export type EventRecord = {
   created_at: string;
   /** Owner's own wording for guest-facing pages; see src/lib/custom-copy.ts. */
   custom_copy?: Record<string, string> | null;
+  /** The QR card saved with "Sačuvaj karticu" (migration round8d_saved_qr_card.sql). */
+  qr_card?: unknown;
+  qr_card_saved_at?: string | null;
   event_settings?: EventSettingsRecord | null;
 };
 

@@ -4,90 +4,54 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { ShopOrderCard, type ShopCardProduct, type ShopCardStrings } from "@/components/shop-order-card";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useEventCard } from "@/components/use-event-card";
 import type { Dict } from "@/lib/i18n/index";
-import { CARD_PRESETS, VISIBLE_PRESETS } from "@/lib/qr-card-editor/presets";
-import { edgeColor } from "@/lib/shop-shared";
-import {
-  downloadCardPdf,
-  readDraft,
-  renderCardImage,
-  triggerDownload,
-  type CardContext,
-} from "@/lib/qr-card-editor/render";
+import { VISIBLE_PRESETS } from "@/lib/qr-card-editor/presets";
+import { downloadCardPdf, renderCardImage, triggerDownload, type CardContext } from "@/lib/qr-card-editor/render";
+import type { SavedCard } from "@/lib/qr-card-editor/saved-card";
 
 type Strings = Dict["dashboard"]["qrCard"]["page"];
 
-/** The colour along the rendered card's edge (see edgeColor), read from a small copy. */
-async function cardEdgeColor(url: string): Promise<string> {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  const w = 124, h = Math.round((img.naturalHeight / img.naturalWidth) * w);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.drawImage(img, 0, 0, w, h);
-  return edgeColor(ctx.getImageData(0, 0, w, h).data, w, h, 2);
-}
-
-/** The stands and holders a paying customer can order with this card in them. */
-export type CardShop = {
-  title: string;
-  body: string;
-  products: ShopCardProduct[];
-  strings: ShopCardStrings;
-  myOrders: { title: string; items: { id: string; label: string; status: string; tone: "new" | "done" | "off" }[] };
-};
-
 /**
- * The card as it stands — the draft saved on this device, or the first
- * template — with downloads, the other templates, and the way into the editor.
- * Drafts live in this browser's storage, so another device shows the template.
+ * The card as it stands (this browser's draft or the card saved to the
+ * account, whichever is newer, else the first template), with downloads, the
+ * templates, the way into the editor, and, for paying accounts, the way to
+ * see it on a stand.
  */
 export function QrCardOverview({
   slug,
   card,
+  savedCard,
   plainQrDataUrl,
   uploadUrl,
   editorHref,
+  standsHref,
   strings: s,
   qrHint,
-  shop,
 }: {
   slug: string;
   card: CardContext;
+  savedCard: SavedCard | null;
   plainQrDataUrl: string;
   uploadUrl: string;
   editorHref: string;
+  /** The stands page, when this account can order stands and some are for sale. */
+  standsHref?: string | null;
   strings: Strings;
   qrHint: string;
-  shop?: CardShop | null;
 }) {
   const router = useRouter();
-  const [preview, setPreview] = useState<string | null>(null);
-  const [cardEdge, setCardEdge] = useState<string | null>(null);
-  const [hasDraft, setHasDraft] = useState(false);
+  const { preview, source, failed: previewFailed, render } = useEventCard(slug, card, savedCard);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"pdf" | "png" | null>(null);
   const [failed, setFailed] = useState(false);
+  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
+  const edited = source === "local" || source === "server";
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const draft = readDraft(slug);
-      if (!cancelled) setHasDraft(Boolean(draft));
-      try {
-        const url = await renderCardImage(draft ? { json: draft.canvas } : { preset: CARD_PRESETS[0] }, card, 0.6);
-        if (!cancelled) {
-          setPreview(url);
-          setCardEdge(await cardEdgeColor(url).catch(() => null));
-        }
-      } catch {
-        if (!cancelled) setFailed(true);
-      }
       for (const preset of VISIBLE_PRESETS) {
         if (cancelled) return;
         try {
@@ -101,7 +65,6 @@ export function QrCardOverview({
     return () => {
       cancelled = true;
     };
-    // Rendered once per visit; the card's inputs do not change on this page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
@@ -109,8 +72,7 @@ export function QrCardOverview({
     setFailed(false);
     setBusy(kind);
     try {
-      const draft = readDraft(slug);
-      const full = await renderCardImage(draft ? { json: draft.canvas } : { preset: CARD_PRESETS[0] }, card, 2);
+      const full = await render(2);
       if (kind === "png") triggerDownload(full, `confetti-${slug}-kartica.png`);
       else await downloadCardPdf(full, `confetti-${slug}-kartica.pdf`);
     } catch {
@@ -120,16 +82,11 @@ export function QrCardOverview({
     }
   }
 
-  /** The card at print size (A4 at 150 DPI), the same image the PNG download starts from. */
-  async function cardForOrder(): Promise<Blob> {
-    const draft = readDraft(slug);
-    const url = await renderCardImage(draft ? { json: draft.canvas } : { preset: CARD_PRESETS[0] }, card, 1);
-    return (await fetch(url)).blob();
-  }
+  const goToTemplate = (id: string) => router.push(`${editorHref}?template=${encodeURIComponent(id)}`);
 
   function openTemplate(id: string) {
-    if (hasDraft && !window.confirm(s.replaceConfirm)) return;
-    router.push(`${editorHref}?template=${encodeURIComponent(id)}`);
+    if (edited) setPendingTemplate(id);
+    else goToTemplate(id);
   }
 
   const secondary =
@@ -155,7 +112,7 @@ export function QrCardOverview({
             <p className="mt-2 max-w-xl text-sm leading-6 text-ink-2">{s.body}</p>
             <p className="mt-4 rounded-[var(--radius-inner)] bg-paper-2/65 px-4 py-3 text-sm leading-6 text-ink-2">
               <span className="font-semibold text-ink">{s.yourCard}: </span>
-              {hasDraft ? s.draftNote : s.defaultNote}
+              {source === "server" ? s.savedNote : edited ? s.draftNote : s.defaultNote}
             </p>
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -172,7 +129,18 @@ export function QrCardOverview({
                 {busy === "png" ? s.preparing : s.downloadPng}
               </button>
             </div>
-            {failed ? <p className="mt-3 text-sm text-error">{s.failed}</p> : null}
+            {failed || previewFailed ? <p className="mt-3 text-sm text-error">{s.failed}</p> : null}
+            {standsHref ? (
+              <div className="well mt-5 flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-semibold text-ink">{s.standsTitle}</p>
+                  <p className="mt-0.5 text-sm text-ink-2">{s.standsBody}</p>
+                </div>
+                <Link href={standsHref} className="btn btn-primary shrink-0">
+                  {s.standsCta}
+                </Link>
+              </div>
+            ) : null}
             <p className="mt-4 text-sm leading-6 text-ink-2">{qrHint}</p>
           </div>
         </div>
@@ -201,44 +169,6 @@ export function QrCardOverview({
         </div>
       </section>
 
-      {shop && (shop.products.length > 0 || shop.myOrders.items.length > 0) ? (
-        <section id="stalci" className="scroll-mt-24 border-t border-rule pt-[var(--space-lg)]">
-          <h3 className="app-section-title text-ink">{shop.title}</h3>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-ink-2">{shop.body}</p>
-          {shop.products.length > 0 ? (
-            <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {shop.products.map((product) => (
-                <ShopOrderCard
-                  key={product.id}
-                  product={product}
-                  slug={slug}
-                  cardPreview={preview}
-                  cardEdge={cardEdge}
-                  getCard={cardForOrder}
-                  strings={shop.strings}
-                />
-              ))}
-            </ul>
-          ) : null}
-
-          {shop.myOrders.items.length > 0 ? (
-            <div className="mt-6">
-              <h4 className="font-semibold text-ink">{shop.myOrders.title}</h4>
-              <ul className="mt-2 border-t border-rule">
-                {shop.myOrders.items.map((order) => (
-                  <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-rule py-3 text-sm">
-                    <span className="text-ink">{order.label}</span>
-                    <span className={`chip ${order.tone === "new" ? "chip-warning" : order.tone === "done" ? "chip-moss" : ""}`}>
-                      {order.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
       <section className="border-t border-rule pt-[var(--space-lg)] first:border-t-0 first:pt-0">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -257,6 +187,19 @@ export function QrCardOverview({
           </div>
         </div>
       </section>
+      <ConfirmDialog
+        open={pendingTemplate !== null}
+        title={s.replaceTitle}
+        body={s.replaceConfirm}
+        confirmLabel={s.replaceGo}
+        cancelLabel={s.replaceCancel}
+        onCancel={() => setPendingTemplate(null)}
+        onConfirm={() => {
+          const id = pendingTemplate;
+          setPendingTemplate(null);
+          if (id) goToTemplate(id);
+        }}
+      />
     </>
   );
 }

@@ -907,11 +907,24 @@ export interface Dict {
         templatesTitle: string;
         templatesBody: string;
         replaceConfirm: string;
+        replaceTitle: string;
+        replaceCancel: string;
+        replaceGo: string;
         failed: string;
         loading: string;
+        standsTitle: string;
+        standsBody: string;
+        standsCta: string;
+        standsBack: string;
+        savedNote: string;
       };
       editor: {
         back: string;
+        saveCard: string;
+        saving: string;
+        saved: string;
+        saveFailed: string;
+        saveTooBig: string;
         title: string;
         undo: string;
         redo: string;

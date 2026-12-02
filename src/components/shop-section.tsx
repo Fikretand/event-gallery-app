@@ -62,7 +62,7 @@ export async function ShopSection({
           </h2>
           <p className="mt-1 max-w-2xl text-ink-2">{s.teaserBody}</p>
           {qrHref ? (
-            <Link href={`${qrHref}#stalci`} className="btn btn-primary mt-4">
+            <Link href={`${qrHref}/stalci`} className="btn btn-primary mt-4">
               {s.teaserCta}
             </Link>
           ) : (

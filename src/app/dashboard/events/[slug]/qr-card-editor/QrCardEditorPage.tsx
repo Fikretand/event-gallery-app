@@ -7,6 +7,7 @@ import { hasSupabase } from "@/lib/env";
 import { eventLinks, getOwnerEventBySlug } from "@/lib/events";
 import { getDictionary, localePrefix, type Locale } from "@/lib/i18n/index";
 import { formatDate } from "@/lib/utils";
+import { readSavedCard } from "@/lib/qr-card-editor/saved-card";
 import { BRAND_HEX } from "@/lib/brand-colors";
 
 /** Shared by the English and locale-prefixed editor routes. */
@@ -40,6 +41,7 @@ export async function QrCardEditorPage({
       backHref={`${localePrefix(locale)}/dashboard/events/${event.slug}/qr`}
       strings={getDictionary(locale).dashboard.qrCard.editor}
       initialTemplateId={template}
+      savedCard={readSavedCard(event.qr_card, event.qr_card_saved_at)}
     />
   );
 }

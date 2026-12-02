@@ -82,7 +82,7 @@ export function EventNav({
     ? "gallery"
     : pathname.endsWith("/messages")
       ? "messages"
-      : pathname.endsWith("/qr")
+      : pathname.endsWith("/qr") || pathname.includes("/qr/")
       ? "qr"
       : pathname.endsWith("/settings")
         ? "settings"
