@@ -1798,6 +1798,8 @@ export const dict: Dict = {
     errorDelivery: "Popunite polje: {{field}}.",
     errorPayment: "Plaćanje karticom trenutno ne radi. Izaberite pouzeće ili pokušajte kasnije.",
     orderedCod: "Narudžba je zaprimljena. Plaćate pouzećem kad paket stigne; javit ćemo vam se ako nešto treba.",
+    viewProduct: "Pogledaj proizvod",
+    closeProduct: "Zatvori",
     paidThanks: "Hvala, plaćanje je primljeno. Narudžba je potvrđena i stiže na vašu adresu.",
     payStatusPending: "Čeka uplatu",
     payStatusPaid: "Plaćeno",

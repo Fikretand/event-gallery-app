@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
 import { WhopCheckoutDialog, type CheckoutDialogStrings } from "@/components/whop-checkout-dialog";
+import { t } from "@/lib/i18n/index";
 import { placeShopOrderAction, type PlaceOrderState } from "@/lib/shop-actions";
 import { SHIPPING_FEE_KM, formatKm, gallerySlides, orderTotal, type Delivery, type PaymentMethod } from "@/lib/shop-shared";
-import { t } from "@/lib/i18n/index";
 
 export type ShopCardProduct = {
   id: string;
@@ -66,6 +66,8 @@ export type ShopCardStrings = {
   errorPayment: string;
   orderedCod: string;
   paidThanks: string;
+  viewProduct: string;
+  closeProduct: string;
 };
 
 /** What the customer is asked for at checkout, filled from their profile. */
@@ -77,10 +79,72 @@ export type ShopCheckoutSetup = {
   dialog: CheckoutDialogStrings;
 };
 
+type CardLook = { cardPreview: string | null; cardEdge?: string | null };
+
 /**
- * One holder or stand, shown with the customer's own QR card in it, and a
- * small order form. Ordering sends the card as it is now (drawn by the
- * browser, like the card download) so it can be printed for this product.
+ * One photo of the product. On the main photo the customer's own card is
+ * drawn into the photographed card: in its proportions, the rest of the spot
+ * in the card's edge colour, the photo's light multiplied over it, and the
+ * holder's front layer (ring, clip, wooden base) on top.
+ */
+function ProductPhoto({
+  product,
+  src,
+  withCard,
+  look,
+  label,
+  eager = false,
+}: {
+  product: ShopCardProduct;
+  src: string | null;
+  withCard: boolean;
+  look: CardLook;
+  label?: string;
+  eager?: boolean;
+}) {
+  const { cardPreview, cardEdge } = look;
+  const box = {
+    left: `${product.place.left}%`,
+    top: `${product.place.top}%`,
+    width: `${product.place.width}%`,
+    height: `${product.place.height}%`,
+  };
+  return (
+    <>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading={eager ? "eager" : "lazy"} className="absolute inset-0 h-full w-full object-cover" />
+      ) : null}
+      {withCard && cardPreview ? (
+        <span className="absolute flex items-center justify-center overflow-hidden" style={{ ...box, backgroundColor: cardEdge ?? "var(--color-paper)" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cardPreview} alt="" className="h-full w-full object-contain" />
+        </span>
+      ) : null}
+      {withCard && cardPreview && src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80 mix-blend-multiply"
+          style={{
+            clipPath: `inset(${product.place.top}% ${100 - product.place.left - product.place.width}% ${100 - product.place.top - product.place.height}% ${product.place.left}%)`,
+          }}
+        />
+      ) : null}
+      {withCard && product.frontUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={product.frontUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+      ) : null}
+      {withCard && label ? <span className="chip absolute bottom-3 left-3 bg-card">{label}</span> : null}
+    </>
+  );
+}
+
+/**
+ * One stand in the list: its photo with the customer's card in it, the name
+ * and price, and two buttons. Both open the product; "Naruči" opens it with
+ * the order form already unfolded.
  */
 export function ShopOrderCard({
   product,
@@ -102,19 +166,92 @@ export function ShopOrderCard({
   checkout: ShopCheckoutSetup;
   strings: ShopCardStrings;
 }) {
-  const [quantity, setQuantity] = useState(1);
+  const [open, setOpen] = useState<null | "view" | "order">(null);
+  const look = { cardPreview, cardEdge };
+  const listPhoto = product.imageUrl ?? product.extraUrls[0] ?? null;
+
+  return (
+    <li className="card flex min-w-0 flex-col overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen("view")}
+        aria-label={`${s.viewProduct}: ${product.name}`}
+        className="relative block aspect-square w-full overflow-hidden bg-paper-2"
+      >
+        <ProductPhoto product={product} src={listPhoto} withCard={Boolean(product.imageUrl)} look={look} label={s.withYourCard} />
+      </button>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div>
+          <h3 className="font-semibold text-ink">{product.name}</h3>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <span className="num text-lg font-semibold text-ink">{formatKm(product.price)}</span>
+            <span className="text-sm text-ink-2">{s.perPiece}</span>
+            <span className="meta ml-auto">{t(s.inStock, { count: product.stock })}</span>
+          </p>
+        </div>
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setOpen("view")} className="btn btn-secondary">
+            {s.viewProduct}
+          </button>
+          <button type="button" onClick={() => setOpen("order")} className="btn btn-primary">
+            {s.order}
+          </button>
+        </div>
+      </div>
+      {open ? (
+        <ProductDialog
+          product={product}
+          slug={slug}
+          look={look}
+          getCard={getCard}
+          checkout={checkout}
+          strings={s}
+          startOrdering={open === "order"}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The product, large: every photo, the description, the print size and the
+ * stock, and the order form, which unfolds under "Naruči": pieces, delivery,
+ * payment, and a note last. Full screen on a phone.
+ */
+function ProductDialog({
+  product,
+  slug,
+  look,
+  getCard,
+  checkout,
+  strings: s,
+  startOrdering,
+  onClose,
+}: {
+  product: ShopCardProduct;
+  slug: string;
+  look: CardLook;
+  getCard: () => Promise<Blob>;
+  checkout: ShopCheckoutSetup;
+  strings: ShopCardStrings;
+  startOrdering: boolean;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const orderRef = useRef<HTMLDivElement>(null);
   const { slides, cardSlide } = gallerySlides(product.imageUrl, product.extraUrls);
-  const [slide, setSlide] = useState(0);
-  const current = slides[slide] ?? null;
-  const showsCard = slide === cardSlide;
+  const [slide, setSlide] = useState(cardSlide >= 0 ? cardSlide : 0);
   const go = (step: number) => setSlide((index) => (index + step + slides.length) % Math.max(slides.length, 1));
+
+  const [ordering, setOrdering] = useState(startOrdering);
+  const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
-  const [state, setState] = useState<PlaceOrderState>(undefined);
-  const [pending, startTransition] = useTransition();
-  const [step, setStep] = useState<"pieces" | "checkout">("pieces");
   const [delivery, setDelivery] = useState<Delivery>(checkout.delivery);
   const [method, setMethod] = useState<PaymentMethod>(checkout.cardPayment ? "whop" : "cod");
+  const [state, setState] = useState<PlaceOrderState>(undefined);
   const [session, setSession] = useState<NonNullable<PlaceOrderState>["checkout"] | null>(null);
+  const [pending, startTransition] = useTransition();
   const total = orderTotal({ unit_price: product.price, quantity, shipping_fee: SHIPPING_FEE_KM });
   const fieldLabel: Record<keyof Delivery, string> = {
     name: s.shipName,
@@ -123,6 +260,14 @@ export function ShopOrderCard({
     city: s.shipCity,
     postal: s.shipPostal,
   };
+
+  useEffect(() => {
+    dialogRef.current?.showModal();
+  }, []);
+
+  useEffect(() => {
+    if (ordering) orderRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [ordering]);
 
   const errorText =
     state?.error === "quantity"
@@ -172,216 +317,191 @@ export function ShopOrderCard({
     });
   }
 
+  const done = Boolean(state?.ok);
+
   return (
-    <li className="card flex min-w-0 flex-col overflow-hidden">
-      <div className="relative aspect-square w-full overflow-hidden bg-paper-2">
-        {current ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={current} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-        ) : null}
-        {showsCard && cardPreview ? (
-          // The card keeps its proportions inside the photographed card; the
-          // rest of the spot takes the card's own edge colour, as it is printed.
-          <span
-            className="absolute flex items-center justify-center overflow-hidden"
-            style={{
-              left: `${product.place.left}%`,
-              top: `${product.place.top}%`,
-              width: `${product.place.width}%`,
-              height: `${product.place.height}%`,
-              backgroundColor: cardEdge ?? "var(--color-paper)",
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cardPreview} alt="" className="h-full w-full object-contain" />
-          </span>
-        ) : null}
-        {showsCard && cardPreview && current ? (
-          // The photo's own light and shadow on the blank card, multiplied over
-          // the customer's card, so it reads as photographed in the stand.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={current}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80 mix-blend-multiply"
-            style={{
-              clipPath: `inset(${product.place.top}% ${100 - product.place.left - product.place.width}% ${100 - product.place.top - product.place.height}% ${product.place.left}%)`,
-            }}
-          />
-        ) : null}
-        {showsCard && product.frontUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.frontUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
-        ) : null}
-        {showsCard ? <span className="chip absolute bottom-3 left-3 bg-card">{s.withYourCard}</span> : null}
-        {slides.length > 1 ? (
-          <>
-            <button
-              type="button"
-              onClick={() => go(-1)}
-              aria-label={s.previousPhoto}
-              className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-ink shadow-sm hover:bg-card"
-            >
-              <ChevronLeftIcon className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => go(1)}
-              aria-label={s.nextPhoto}
-              className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-ink shadow-sm hover:bg-card"
-            >
-              <ChevronRightIcon className="h-4 w-4" />
-            </button>
-            <div className="absolute bottom-3 right-3 flex gap-1.5">
-              {slides.map((_, index) => (
+    <dialog
+      ref={dialogRef}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      aria-label={product.name}
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-card p-0 text-ink backdrop:bg-ink/50 md:m-auto md:h-auto md:max-h-[92dvh] md:w-[min(64rem,94vw)] md:rounded-[var(--radius-card)] md:border md:border-rule md:shadow-[var(--shadow-overlay)]"
+    >
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-rule bg-card px-4 py-3 md:px-6">
+        <h2 className="title truncate text-ink">{product.name}</h2>
+        <button type="button" onClick={onClose} aria-label={s.closeProduct} className="btn btn-sm btn-quiet">
+          <CloseIcon className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="grid gap-6 p-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:p-6">
+        <div>
+          <div className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-image)] bg-paper-2">
+            <ProductPhoto product={product} src={slides[slide] ?? null} withCard={slide === cardSlide} look={look} label={s.withYourCard} eager />
+            {slides.length > 1 ? (
+              <>
                 <button
-                  key={index}
+                  type="button"
+                  onClick={() => go(-1)}
+                  aria-label={s.previousPhoto}
+                  className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-ink shadow-sm hover:bg-card"
+                >
+                  <ChevronLeftIcon className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go(1)}
+                  aria-label={s.nextPhoto}
+                  className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-ink shadow-sm hover:bg-card"
+                >
+                  <ChevronRightIcon className="h-5 w-5" />
+                </button>
+              </>
+            ) : null}
+          </div>
+          {slides.length > 1 ? (
+            <div className="mt-3 flex gap-2">
+              {slides.map((src, index) => (
+                <button
+                  key={src}
                   type="button"
                   onClick={() => setSlide(index)}
                   aria-label={t(s.photoOf, { n: index + 1, total: slides.length })}
                   aria-current={index === slide ? "true" : undefined}
-                  className={`h-2.5 w-2.5 rounded-full ring-1 ring-ink/20 ${index === slide ? "bg-accent" : "bg-card/90"}`}
-                />
+                  className={`relative aspect-square w-16 overflow-hidden rounded-[var(--radius-inner)] border-2 sm:w-20 ${index === slide ? "border-accent" : "border-transparent"}`}
+                >
+                  <ProductPhoto product={product} src={src} withCard={index === cardSlide} look={look} />
+                </button>
               ))}
             </div>
-          </>
-        ) : null}
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div>
-          <h3 className="font-semibold text-ink">{product.name}</h3>
-          {product.description ? <p className="mt-1 text-sm text-ink-2">{product.description}</p> : null}
-          {product.printSize ? <p className="meta mt-1">{t(s.printSize, { size: product.printSize })}</p> : null}
+          ) : null}
         </div>
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="num text-lg font-semibold text-ink">{formatKm(product.price)}</span>
-          <span className="text-sm text-ink-2">{s.perPiece}</span>
-          <span className="meta ml-auto">{t(s.inStock, { count: product.stock })}</span>
-        </p>
 
-        {state?.ok && !state.checkout ? (
-          <p role="status" className="notice notice-success mt-auto">
-            {s.orderedCod}
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="num text-2xl font-semibold text-ink">{formatKm(product.price)}</span>
+            <span className="text-ink-2">{s.perPiece}</span>
           </p>
-        ) : state?.ok && state.checkout && !session ? (
-          <p role="status" className="notice mt-auto">
-            {s.paidThanks}
-          </p>
-        ) : step === "pieces" ? (
-          <div className="mt-auto space-y-3">
-            <div className="flex items-end gap-3">
-              <label className="flex w-24 flex-col gap-1.5">
-                <span className="field-label">{s.quantity}</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={product.stock}
-                  required
-                  value={quantity}
-                  onChange={(e) => setQuantity(Math.max(1, Math.min(product.stock, Number(e.target.value) || 1)))}
-                  className="field num"
-                />
-              </label>
-              <p className="num pb-2.5 text-sm text-ink-2">{t(s.total, { total: formatKm(product.price * quantity) })}</p>
-            </div>
-            <label className="flex flex-col gap-1.5">
-              <span className="field-label">{s.note}</span>
-              <textarea
-                rows={2}
-                maxLength={600}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={s.notePlaceholder}
-                className="field min-h-16 py-2.5"
-              />
-            </label>
-            <button type="button" onClick={() => setStep("checkout")} className="btn btn-primary w-full">
-              {s.order}
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="mt-auto space-y-4">
-            <fieldset className="space-y-2.5">
-              <legend className="field-label">{s.deliveryTitle}</legend>
-              {(["name", "phone", "address", "city", "postal"] as const).map((key) => (
-                <label key={key} className="flex flex-col gap-1">
-                  <span className="text-sm text-ink-2">{fieldLabel[key]}</span>
+          <p className="meta mt-1">{t(s.inStock, { count: product.stock })}</p>
+          {product.description ? <p className="mt-4 text-ink-2">{product.description}</p> : null}
+          {product.printSize ? <p className="mt-2 text-sm text-ink-2">{t(s.printSize, { size: product.printSize })}</p> : null}
+
+          <div ref={orderRef} className="scroll-mt-20">
+            {done && !state?.checkout ? (
+              <p role="status" className="notice notice-success mt-6">
+                {s.orderedCod}
+              </p>
+            ) : done && state?.checkout && !session ? (
+              <p role="status" className="notice mt-6">
+                {s.paidThanks}
+              </p>
+            ) : !ordering ? (
+              <button type="button" onClick={() => setOrdering(true)} className="btn btn-primary mt-6 w-full">
+                {s.order}
+              </button>
+            ) : (
+              <form onSubmit={submit} className="mt-6 space-y-5 border-t border-rule pt-5">
+                <label className="flex w-28 flex-col gap-1.5">
+                  <span className="field-label">{s.quantity}</span>
                   <input
-                    value={delivery[key]}
-                    onChange={(e) => setDelivery((current) => ({ ...current, [key]: e.target.value }))}
-                    required={key !== "postal"}
-                    inputMode={key === "phone" ? "tel" : key === "postal" ? "numeric" : undefined}
-                    autoComplete={
-                      key === "name" ? "name" : key === "phone" ? "tel" : key === "address" ? "street-address" : key === "city" ? "address-level2" : "postal-code"
-                    }
-                    className="field"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={product.stock}
+                    required
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, Math.min(product.stock, Number(e.target.value) || 1)))}
+                    className="field num"
                   />
                 </label>
-              ))}
-            </fieldset>
 
-            <fieldset className="space-y-2">
-              <legend className="field-label">{s.payTitle}</legend>
-              {checkout.cardPayment ? (
-                <label className="check-row items-start">
-                  <input type="radio" name={`pay-${product.id}`} checked={method === "whop"} onChange={() => setMethod("whop")} className="mt-1 size-4" />
-                  <span>
-                    <span className="block font-semibold text-ink">{s.payCard}</span>
-                    <span className="block text-sm text-ink-2">{s.payCardHint}</span>
-                  </span>
+                <fieldset className="space-y-2.5">
+                  <legend className="field-label">{s.deliveryTitle}</legend>
+                  {(["name", "phone", "address", "city", "postal"] as const).map((key) => (
+                    <label key={key} className="flex flex-col gap-1">
+                      <span className="text-sm text-ink-2">{fieldLabel[key]}</span>
+                      <input
+                        value={delivery[key]}
+                        onChange={(e) => setDelivery((current) => ({ ...current, [key]: e.target.value }))}
+                        required={key !== "postal"}
+                        inputMode={key === "phone" ? "tel" : key === "postal" ? "numeric" : undefined}
+                        autoComplete={
+                          key === "name" ? "name" : key === "phone" ? "tel" : key === "address" ? "street-address" : key === "city" ? "address-level2" : "postal-code"
+                        }
+                        className="field"
+                      />
+                    </label>
+                  ))}
+                </fieldset>
+
+                <fieldset className="space-y-2">
+                  <legend className="field-label">{s.payTitle}</legend>
+                  {checkout.cardPayment ? (
+                    <label className="check-row items-start">
+                      <input type="radio" name={`pay-${product.id}`} checked={method === "whop"} onChange={() => setMethod("whop")} className="mt-1 size-4" />
+                      <span>
+                        <span className="block font-semibold text-ink">{s.payCard}</span>
+                        <span className="block text-sm text-ink-2">{s.payCardHint}</span>
+                      </span>
+                    </label>
+                  ) : null}
+                  <label className="check-row items-start">
+                    <input type="radio" name={`pay-${product.id}`} checked={method === "cod"} onChange={() => setMethod("cod")} className="mt-1 size-4" />
+                    <span>
+                      <span className="block font-semibold text-ink">{s.payCod}</span>
+                      <span className="block text-sm text-ink-2">{s.payCodHint}</span>
+                    </span>
+                  </label>
+                </fieldset>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="field-label">{s.note}</span>
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder={s.notePlaceholder}
+                    className="field min-h-16 py-2.5"
+                  />
                 </label>
-              ) : null}
-              <label className="check-row items-start">
-                <input type="radio" name={`pay-${product.id}`} checked={method === "cod"} onChange={() => setMethod("cod")} className="mt-1 size-4" />
-                <span>
-                  <span className="block font-semibold text-ink">{s.payCod}</span>
-                  <span className="block text-sm text-ink-2">{s.payCodHint}</span>
-                </span>
-              </label>
-            </fieldset>
 
-            <dl className="well space-y-1 px-4 py-3 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink-2">
-                  {s.pieces} ({quantity})
-                </dt>
-                <dd className="num text-ink">{formatKm(product.price * quantity)}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink-2">{s.delivery}</dt>
-                <dd className="num text-ink">{formatKm(SHIPPING_FEE_KM)}</dd>
-              </div>
-              <div className="flex justify-between gap-3 border-t border-rule pt-1.5 font-semibold">
-                <dt className="text-ink">{s.toPay}</dt>
-                <dd className="num text-ink">{formatKm(total)}</dd>
-              </div>
-            </dl>
+                <dl className="well space-y-1 px-4 py-3 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ink-2">
+                      {s.pieces} ({quantity})
+                    </dt>
+                    <dd className="num text-ink">{formatKm(product.price * quantity)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ink-2">{s.delivery}</dt>
+                    <dd className="num text-ink">{formatKm(SHIPPING_FEE_KM)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 border-t border-rule pt-1.5 font-semibold">
+                    <dt className="text-ink">{s.toPay}</dt>
+                    <dd className="num text-ink">{formatKm(total)}</dd>
+                  </div>
+                </dl>
 
-            {errorText ? (
-              <p role="alert" className="notice notice-error">
-                {errorText}
-              </p>
-            ) : null}
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setStep("pieces")} disabled={pending} className="btn btn-secondary">
-                {s.back}
-              </button>
-              <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary flex-1">
-                {pending ? s.ordering : method === "whop" ? s.orderCard : s.orderCod}
-              </button>
-            </div>
-          </form>
-        )}
+                {errorText ? (
+                  <p role="alert" className="notice notice-error">
+                    {errorText}
+                  </p>
+                ) : null}
+                <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary w-full">
+                  {pending ? s.ordering : method === "whop" ? s.orderCard : s.orderCod}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
       </div>
+
       {session ? (
-        <WhopCheckoutDialog
-          session={session}
-          buyerEmail={checkout.buyerEmail}
-          strings={checkout.dialog}
-          onClose={() => setSession(null)}
-        />
+        <WhopCheckoutDialog session={session} buyerEmail={checkout.buyerEmail} strings={checkout.dialog} onClose={() => setSession(null)} />
       ) : null}
-    </li>
+    </dialog>
   );
 }

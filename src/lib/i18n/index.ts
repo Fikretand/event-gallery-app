@@ -1281,6 +1281,8 @@ export interface Dict {
     errorPayment: string;
     orderedCod: string;
     paidThanks: string;
+    viewProduct: string;
+    closeProduct: string;
     payStatusPending: string;
     payStatusPaid: string;
     payStatusCod: string;

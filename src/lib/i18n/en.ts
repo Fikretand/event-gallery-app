@@ -1793,6 +1793,8 @@ export const dict: Dict = {
     errorDelivery: "Please fill in: {{field}}.",
     errorPayment: "Card payment is not working right now. Choose cash on delivery or try later.",
     orderedCod: "Order received. You pay on delivery; we will get in touch if anything is needed.",
+    viewProduct: "View product",
+    closeProduct: "Close",
     paidThanks: "Thank you, your payment arrived. The order is confirmed and on its way to your address.",
     payStatusPending: "Awaiting payment",
     payStatusPaid: "Paid",

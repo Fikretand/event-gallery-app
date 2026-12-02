@@ -309,9 +309,14 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   Banana) shots; sources and finished files are in the owner's
   `Desktop/Temu narudzba` folder. Admin form: card height slider, front layer
   upload, extra photos add/remove; uploads are WebP ≤ 1024 px with alpha.
-- **Delivery and payment (2026-12-02, round8e):** ordering is two steps:
-  pieces + note, then delivery (name, phone, address, city, optional postal;
-  filled from the profile, `readDelivery`, tested) and payment. **Delivery
+- **Stands page layout (2026-12-02):** each stand is a tile (photo with the
+  card, name, price, stock) with **"Pogledaj proizvod"** and **"Naruči"**;
+  both open the product in a large dialog (full screen on a phone: gallery
+  with thumbnails, description, print size); "Naruči" opens it with the
+  order form already unfolded.
+- **Delivery and payment (2026-12-02, round8e):** the order form asks for
+  pieces, then delivery (name, phone, address, city, optional postal;
+  filled from the profile, `readDelivery`, tested), payment, and a note last. **Delivery
   is 12 KM either way** (`SHIPPING_FEE_KM`, `orderTotal`, tested; owner's
   call). Cash on delivery (`cod`): the order arrives as New. Card (`whop`):
   the order is stored as "awaiting payment", then `createWhopShopCheckout`

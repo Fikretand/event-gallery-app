@@ -113,6 +113,8 @@ export async function loadCardShop(
       errorPayment: s.errorPayment,
       orderedCod: s.orderedCod,
       paidThanks: s.paidThanks,
+      viewProduct: s.viewProduct,
+      closeProduct: s.closeProduct,
     },
     paidThanks: s.paidThanks,
     myOrders: {
