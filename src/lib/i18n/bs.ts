@@ -368,6 +368,8 @@ export const dict: Dict = {
     },
     formPassword: "Lozinka",
     formPasswordPlaceholder: "Najmanje 8 znakova",
+    formAuthUnavailable: "Prijava trenutno ne odgovara. Sačekajte minut i pokušajte ponovo; s vašom lozinkom je sve u redu.",
+    formInvalidLogin: "Pogrešan email ili lozinka.",
     formPasswordRule:
       "Najmanje 8 znakova, uz veliko i malo slovo, broj i jedan znak (npr. ! ? # @).",
     resetForm: {
