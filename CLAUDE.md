@@ -291,9 +291,22 @@ These are loaded server-side by Resvg for the poster API, and client-side via
 - **Orders** move New → Confirmed → Delivered / Cancelled in /admin/shop.
   Confirming or delivering takes the pieces out of stock, cancelling puts them
   back (`stockChangeForStatus`, tested; `stock_reserved` on the order).
+- **Photos per product (2026-12-02, round8c):** the main photo is a
+  straight-on shot the customer's card is drawn on; `card_h` gives the card's
+  real height (AI-generated cards are not exactly A-format; the customer's
+  card is `object-contain` on paper inside that box, as it is printed to
+  fit); `front_image_key` is a transparent layer (ring, clip, wooden base)
+  drawn over the card; `extra_image_keys` are more photos. Customers see
+  `gallerySlides`: extra #1, the card photo, then the rest. The five Temu
+  products have "Vaš dizajn ovdje" / card photo / sizes (sizes only from
+  Temu's own listings, the owner's rule), made from Google Flow (Nano
+  Banana) shots; sources and finished files are in the owner's
+  `Desktop/Temu narudzba` folder. Admin form: card height slider, front layer
+  upload, extra photos add/remove; uploads are WebP ≤ 1024 px with alpha.
 - Tables `shop_products`, `shop_orders`: service role only. Migrations
   `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
-  `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02).
+  `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02) and
+  `round8c_shop_gallery.sql` (extra photos, card height, front layer; applied 2026-12-02).
   No email on a new order yet.
 
 ### Lead offer: emails for a discount code (2026-11-17)

@@ -25,6 +25,9 @@ function normalizeProduct(row: ShopProduct): ShopProduct {
     card_x: Number(row.card_x ?? 25),
     card_y: Number(row.card_y ?? 12),
     card_w: Number(row.card_w ?? 50),
+    card_h: row.card_h === null || row.card_h === undefined ? null : Number(row.card_h),
+    extra_image_keys: Array.isArray(row.extra_image_keys) ? row.extra_image_keys : [],
+    front_image_key: row.front_image_key ?? null,
   };
 }
 
@@ -60,16 +63,32 @@ export async function getProduct(id: string): Promise<ShopProduct | null> {
   return data ? normalizeProduct(data as ShopProduct) : null;
 }
 
-export type ProductView = ShopProduct & { imageUrl: string | null };
+export type ProductView = ShopProduct & {
+  imageUrl: string | null;
+  frontUrl: string | null;
+  extraUrls: { key: string; url: string }[];
+};
+
+/** A signed link for one of this product's own pictures, or null. */
+async function signProductKey(key: string | null | undefined, productId: string) {
+  return isShopImageKey(key, productId) ? await createSignedDownloadUrl(key).catch(() => null) : null;
+}
 
 export async function withImageUrls(products: ShopProduct[]): Promise<ProductView[]> {
   return Promise.all(
-    products.map(async (product) => ({
-      ...product,
-      imageUrl: isShopImageKey(product.image_key, product.id)
-        ? await createSignedDownloadUrl(product.image_key).catch(() => null)
-        : null,
-    })),
+    products.map(async (product) => {
+      const [imageUrl, frontUrl, extras] = await Promise.all([
+        signProductKey(product.image_key, product.id),
+        signProductKey(product.front_image_key, product.id),
+        Promise.all(product.extra_image_keys.map(async (key) => ({ key, url: await signProductKey(key, product.id) }))),
+      ]);
+      return {
+        ...product,
+        imageUrl,
+        frontUrl,
+        extraUrls: extras.filter((extra): extra is { key: string; url: string } => Boolean(extra.url)),
+      };
+    }),
   );
 }
 

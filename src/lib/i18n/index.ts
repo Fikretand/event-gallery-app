@@ -1238,6 +1238,9 @@ export interface Dict {
     perPiece: string;
     printSize: string; // {{size}}
     withYourCard: string;
+    photoOf: string; // {{n}} {{total}}
+    previousPhoto: string;
+    nextPhoto: string;
     errorCard: string;
     teaserBody: string;
     teaserCta: string;

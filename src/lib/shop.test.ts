@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cardPlacement,
+  gallerySlides,
   formatKm,
   isOrderCardKey,
   isShopImageKey,
@@ -88,9 +89,10 @@ describe("formatKm", () => {
 
 describe("cardPlacement", () => {
   it("keeps the card inside the photo", () => {
-    expect(cardPlacement({ card_x: 25, card_y: 12, card_w: 50 })).toEqual({ left: 25, top: 12, width: 50 });
-    expect(cardPlacement({ card_x: 90, card_y: 5, card_w: 40 })).toEqual({ left: 60, top: 5, width: 40 });
-    expect(cardPlacement({ card_x: -5, card_y: 150, card_w: 0 })).toEqual({ left: 0, top: 100, width: 50 });
+    expect(cardPlacement({ card_x: 25, card_y: 12, card_w: 50 })).toEqual({ left: 25, top: 12, width: 50, height: 70.73 });
+    expect(cardPlacement({ card_x: 90, card_y: 5, card_w: 40 })).toEqual({ left: 60, top: 5, width: 40, height: 56.58 });
+    expect(cardPlacement({ card_x: 30, card_y: 14, card_w: 44, card_h: 68 })).toEqual({ left: 30, top: 14, width: 44, height: 68 });
+    expect(cardPlacement({ card_x: 30, card_y: 60, card_w: 44, card_h: 68 }).height).toBe(40);
   });
 });
 
@@ -114,5 +116,13 @@ describe("parsePrintSizeCm", () => {
     expect(parsePrintSizeCm("velika")).toBeNull();
     expect(parsePrintSizeCm("1 x 1 cm")).toBeNull();
     expect(parsePrintSizeCm(null)).toBeNull();
+  });
+});
+
+describe("gallerySlides", () => {
+  it("puts the card photo second when there are extra photos", () => {
+    expect(gallerySlides("main", ["design", "sizes"])).toEqual({ slides: ["design", "main", "sizes"], cardSlide: 1 });
+    expect(gallerySlides("main", [])).toEqual({ slides: ["main"], cardSlide: 0 });
+    expect(gallerySlides(null, ["a"])).toEqual({ slides: ["a"], cardSlide: -1 });
   });
 });

@@ -23,11 +23,17 @@ export function ProductForm({
   action,
   product,
   imageUrl,
+  frontUrl,
+  extraUrls = [],
   submitLabel,
 }: {
   action: Action;
   product?: ShopProduct | null;
   imageUrl?: string | null;
+  /** The transparent layer drawn over the customer's card, if any. */
+  frontUrl?: string | null;
+  /** The product's other photos, in the order customers see them. */
+  extraUrls?: { key: string; url: string }[];
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -45,7 +51,12 @@ export function ProductForm({
   const [cardX, setCardX] = useState(product?.card_x ?? 25);
   const [cardY, setCardY] = useState(product?.card_y ?? 12);
   const [cardW, setCardW] = useState(product?.card_w ?? 50);
-  const place = cardPlacement({ card_x: cardX, card_y: cardY, card_w: cardW });
+  const [cardH, setCardH] = useState(product?.card_h ?? Math.round((product?.card_w ?? 50) * CARD_ASPECT * 2) / 2);
+  const place = cardPlacement({ card_x: cardX, card_y: cardY, card_w: cardW, card_h: cardH });
+  const [removeFront, setRemoveFront] = useState(false);
+  const [pickedFront, setPickedFront] = useState<string | null>(null);
+  const front = pickedFront ?? (removeFront ? null : frontUrl ?? null);
+  const [newExtras, setNewExtras] = useState<string[]>([]);
   const photo = picked?.url ?? (removeImage ? null : imageUrl ?? null);
 
   const qty = parseQuantity(bought);
@@ -180,7 +191,7 @@ export function ProductForm({
               {picked || imageUrl ? "Choose another picture" : "Add picture"}
             </button>
             {picked ? <p className="meta max-w-64 truncate">{picked.name}</p> : null}
-            <p className="field-hint">JPG, PNG or WebP up to 5 MB; it is resized to 900 px.</p>
+            <p className="field-hint">The photo the customer&apos;s card is drawn on (a straight-on shot). JPG, PNG or WebP up to 5 MB, resized to 1024 px.</p>
           </div>
         </div>
         <input
@@ -230,17 +241,22 @@ export function ProductForm({
                 left: `${place.left}%`,
                 top: `${place.top}%`,
                 width: `${place.width}%`,
-                height: `${place.width * CARD_ASPECT}%`,
+                height: `${place.height}%`,
               }}
             >
               Card
             </span>
+            {front ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={front} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+            ) : null}
           </div>
           <div className="space-y-3">
             {([
               ["cardX", "From the left", cardX, setCardX],
               ["cardY", "From the top", cardY, setCardY],
               ["cardW", "Card width", cardW, setCardW],
+              ["cardH", "Card height", cardH, setCardH],
             ] as const).map(([name, label, value, set]) => (
               <label key={name} className="flex flex-col gap-1">
                 <span className="flex justify-between text-sm text-ink-2">
@@ -250,7 +266,7 @@ export function ProductForm({
                 <input
                   type="range"
                   name={name}
-                  min={name === "cardW" ? 5 : 0}
+                  min={name === "cardW" || name === "cardH" ? 5 : 0}
                   max={100}
                   step={0.5}
                   value={value}
@@ -259,6 +275,29 @@ export function ProductForm({
                 />
               </label>
             ))}
+            <div className="space-y-1.5">
+              <span className="field-label block">Front layer (optional)</span>
+              <input
+                name="frontImage"
+                type="file"
+                accept="image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setPickedFront(file ? URL.createObjectURL(file) : null);
+                  if (file) setRemoveFront(false);
+                }}
+                className="block text-sm text-ink-2"
+              />
+              <span className="field-hint block">
+                A transparent PNG the same size as the photo, holding only what stands in front of the card (a ring, a clip, a wooden base). It is drawn over the customer&apos;s card.
+              </span>
+              {frontUrl && !pickedFront ? (
+                <label className="check-row">
+                  <input type="checkbox" name="removeFront" checked={removeFront} onChange={(e) => setRemoveFront(e.target.checked)} className="size-4" />
+                  Remove the front layer
+                </label>
+              ) : null}
+            </div>
             <label className="flex flex-col gap-1.5">
               <span className="field-label">Printed card size (optional)</span>
               <input name="printSize" maxLength={40} defaultValue={product?.print_size ?? ""} placeholder="e.g. 10 × 15 cm" className="field" />
@@ -266,6 +305,36 @@ export function ProductForm({
             </label>
           </div>
         </div>
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <legend className="field-label">More photos</legend>
+        <p className="field-hint">
+          Customers see the first one before the photo with their card, the rest after it (e.g. &quot;Vaš dizajn ovdje&quot;, then sizes). Up to 8.
+        </p>
+        {extraUrls.length > 0 ? (
+          <ul className="flex flex-wrap gap-3">
+            {extraUrls.map((extra, index) => (
+              <li key={extra.key} className="space-y-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={extra.url} alt="" className="h-24 w-24 rounded-[var(--radius-inner)] border border-rule object-cover" />
+                <label className="flex items-center gap-1.5 text-xs text-ink-2">
+                  <input type="checkbox" name="removeExtra" value={extra.key} className="size-3.5" />
+                  Remove #{index + 1}
+                </label>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <input
+          name="extraImages"
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) => setNewExtras(Array.from(e.target.files ?? []).map((file) => file.name))}
+          className="block text-sm text-ink-2"
+        />
+        {newExtras.length > 0 ? <p className="meta">Adding: {newExtras.join(", ")}</p> : null}
       </fieldset>
 
       <div className="grid gap-5 sm:grid-cols-2">

@@ -20,11 +20,28 @@ export type ShopProduct = {
   card_x: number;
   card_y: number;
   card_w: number;
+  /** The card's height on the photo in % of the photo; null = A-format from card_w. */
+  card_h: number | null;
   /** How big the card is printed for this product, e.g. "10 × 15 cm". */
   print_size: string | null;
+  /** More photos of the product: the first shows before the card photo, the rest after it. */
+  extra_image_keys: string[];
+  /** Transparent layer drawn over the customer's card (a ring or clip in front of it). */
+  front_image_key: string | null;
   created_at: string;
   updated_at: string;
 };
+
+/**
+ * The order the customer sees a product's photos in: the first extra photo,
+ * then the main photo (the one their card is drawn on), then the rest. The
+ * index of the main photo comes back with the list.
+ */
+export function gallerySlides<T>(main: T | null, extras: T[]): { slides: T[]; cardSlide: number } {
+  if (!main) return { slides: extras, cardSlide: -1 };
+  if (extras.length === 0) return { slides: [main], cardSlide: 0 };
+  return { slides: [extras[0], main, ...extras.slice(1)], cardSlide: 1 };
+}
 
 /** The QR card's proportions (A4 portrait, the editor's 1240 × 1754 canvas). */
 export const CARD_ASPECT = 1754 / 1240;
@@ -80,11 +97,13 @@ export function isOrderCardKey(key: string | null | undefined, orderId: string):
  * left/top/width in % of the photo, height in % of the photo's width (the
  * card keeps its A4 proportions; the page turns it into a CSS box).
  */
-export function cardPlacement(product: Pick<ShopProduct, "card_x" | "card_y" | "card_w">) {
+export function cardPlacement(product: Pick<ShopProduct, "card_x" | "card_y" | "card_w"> & { card_h?: number | null }) {
   const w = Math.min(Math.max(Number(product.card_w) || 50, 1), 100);
   const x = Math.min(Math.max(Number(product.card_x) || 0, 0), 100 - w);
   const y = Math.min(Math.max(Number(product.card_y) || 0, 0), 100);
-  return { left: x, top: y, width: w };
+  const rawH = product.card_h === null || product.card_h === undefined ? NaN : Number(product.card_h);
+  const h = Number.isFinite(rawH) && rawH > 0 ? Math.min(Math.max(rawH, 1), 100 - y) : w * CARD_ASPECT;
+  return { left: x, top: y, width: w, height: Math.round(h * 100) / 100 };
 }
 
 /** Round to whole fenings (2 decimals) without floating-point drift. */

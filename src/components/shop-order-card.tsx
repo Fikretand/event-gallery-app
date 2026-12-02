@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 
 import { placeShopOrderAction, type PlaceOrderState } from "@/lib/shop-actions";
-import { CARD_ASPECT, formatKm } from "@/lib/shop-shared";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { formatKm, gallerySlides } from "@/lib/shop-shared";
 import { t } from "@/lib/i18n/index";
 
 export type ShopCardProduct = {
@@ -11,11 +12,15 @@ export type ShopCardProduct = {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  /** Transparent layer over the card: the part of the holder that stands in front of it. */
+  frontUrl: string | null;
+  /** Other photos: the first shows before the card photo, the rest after it. */
+  extraUrls: string[];
   price: number;
   stock: number;
   printSize: string | null;
-  /** Where the customer's card sits on the photo, in % (left, top, width). */
-  place: { left: number; top: number; width: number };
+  /** Where the customer's card sits on the main photo, in % of the photo. */
+  place: { left: number; top: number; width: number; height: number };
 };
 
 export type ShopCardStrings = {
@@ -23,6 +28,9 @@ export type ShopCardStrings = {
   inStock: string;
   printSize: string;
   withYourCard: string;
+  photoOf: string;
+  previousPhoto: string;
+  nextPhoto: string;
   quantity: string;
   note: string;
   notePlaceholder: string;
@@ -58,6 +66,11 @@ export function ShopOrderCard({
   strings: ShopCardStrings;
 }) {
   const [quantity, setQuantity] = useState(1);
+  const { slides, cardSlide } = gallerySlides(product.imageUrl, product.extraUrls);
+  const [slide, setSlide] = useState(0);
+  const current = slides[slide] ?? null;
+  const showsCard = slide === cardSlide;
+  const go = (step: number) => setSlide((index) => (index + step + slides.length) % Math.max(slides.length, 1));
   const [note, setNote] = useState("");
   const [state, setState] = useState<PlaceOrderState>(undefined);
   const [pending, startTransition] = useTransition();
@@ -101,25 +114,63 @@ export function ShopOrderCard({
   return (
     <li className="card flex min-w-0 flex-col overflow-hidden">
       <div className="relative aspect-square w-full overflow-hidden bg-paper-2">
-        {product.imageUrl ? (
+        {current ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={current} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : null}
-        {cardPreview ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={cardPreview}
-            alt=""
-            className="absolute object-cover shadow-[0_4px_14px_rgb(0_0_0/0.25)]"
+        {showsCard && cardPreview ? (
+          // The card keeps its own proportions inside the photographed card,
+          // on the same cream paper, the way it is printed to fit.
+          <span
+            className="absolute flex items-center justify-center overflow-hidden bg-paper"
             style={{
               left: `${product.place.left}%`,
               top: `${product.place.top}%`,
               width: `${product.place.width}%`,
-              height: `${product.place.width * CARD_ASPECT}%`,
+              height: `${product.place.height}%`,
             }}
-          />
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cardPreview} alt="" className="h-full w-full object-contain" />
+          </span>
         ) : null}
-        <span className="chip absolute bottom-3 left-3 bg-card">{s.withYourCard}</span>
+        {showsCard && product.frontUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={product.frontUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+        ) : null}
+        {showsCard ? <span className="chip absolute bottom-3 left-3 bg-card">{s.withYourCard}</span> : null}
+        {slides.length > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              aria-label={s.previousPhoto}
+              className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-ink shadow-sm hover:bg-card"
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => go(1)}
+              aria-label={s.nextPhoto}
+              className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-ink shadow-sm hover:bg-card"
+            >
+              <ChevronRightIcon className="h-4 w-4" />
+            </button>
+            <div className="absolute bottom-3 right-3 flex gap-1.5">
+              {slides.map((_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => setSlide(index)}
+                  aria-label={t(s.photoOf, { n: index + 1, total: slides.length })}
+                  aria-current={index === slide ? "true" : undefined}
+                  className={`h-2.5 w-2.5 rounded-full ring-1 ring-ink/20 ${index === slide ? "bg-accent" : "bg-card/90"}`}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>

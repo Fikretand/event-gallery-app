@@ -48,6 +48,7 @@ type ProductInput = {
   card_x: number;
   card_y: number;
   card_w: number;
+  card_h: number;
   print_size: string | null;
 };
 
@@ -89,18 +90,27 @@ function cardPlacementInput(formData: FormData) {
     const value = Number(formData.get(name));
     return Number.isFinite(value) ? Math.round(Math.min(Math.max(value, 0), 100) * 100) / 100 : fallback;
   };
-  const place = cardPlacement({ card_x: percent("cardX", 25), card_y: percent("cardY", 12), card_w: Math.max(percent("cardW", 50), 1) });
-  return { card_x: place.left, card_y: place.top, card_w: place.width };
+  const place = cardPlacement({
+    card_x: percent("cardX", 25),
+    card_y: percent("cardY", 12),
+    card_w: Math.max(percent("cardW", 50), 1),
+    card_h: formData.get("cardH") === null ? null : Math.max(percent("cardH", 70), 1),
+  });
+  return { card_x: place.left, card_y: place.top, card_w: place.width, card_h: place.height };
 }
 
-/** Resize the uploaded picture to a 900 px WebP under shop/<id>/ and return its key. */
+/**
+ * Resize an uploaded picture to a WebP of at most 1024 px under shop/<id>/
+ * and return its key. The main photo and its front layer go through the same
+ * resize, so they stay aligned; transparency is kept.
+ */
 async function storeProductImage(productId: string, file: File): Promise<{ key?: string; error?: string }> {
   if (!IMAGE_TYPES.includes(file.type)) return { error: "The image must be a JPG, PNG or WebP." };
   if (file.size > IMAGE_MAX_BYTES) return { error: "The image is larger than 5 MB." };
   const webp = await sharp(Buffer.from(await file.arrayBuffer()))
     .rotate()
-    .resize(900, 900, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80 })
+    .resize(1024, 1024, { fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82, alphaQuality: 90 })
     .toBuffer();
   const key = `shop/${productId}/${randomUUID()}.webp`;
   const stored = await putStoredObject(key, webp, "image/webp");
@@ -108,9 +118,29 @@ async function storeProductImage(productId: string, file: File): Promise<{ key?:
   return { key };
 }
 
-function pickedImage(formData: FormData): File | null {
-  const file = formData.get("image");
+function pickedImage(formData: FormData, field = "image"): File | null {
+  const file = formData.get(field);
   return file instanceof File && file.size > 0 ? file : null;
+}
+
+function pickedImages(formData: FormData, field: string): File[] {
+  return formData.getAll(field).filter((file): file is File => file instanceof File && file.size > 0);
+}
+
+const MAX_EXTRA_IMAGES = 8;
+
+/** Store the extra photos picked in the form; keys of the ones stored, in order. */
+async function storeExtraImages(productId: string, files: File[]): Promise<{ keys: string[]; error?: string }> {
+  const keys: string[] = [];
+  for (const file of files) {
+    const stored = await storeProductImage(productId, file);
+    if (!stored.key) {
+      await Promise.all(keys.map((key) => deleteStoredObject(key).catch(() => {})));
+      return { keys: [], error: stored.error };
+    }
+    keys.push(stored.key);
+  }
+  return { keys };
 }
 
 function revalidateShop() {
@@ -132,9 +162,22 @@ export async function createShopProductAction(_state: { error?: string } | undef
     imageKey = stored.key;
   }
 
-  const { error: insertError } = await admin.from("shop_products").insert({ id, ...value, image_key: imageKey });
+  const front = pickedImage(formData, "frontImage");
+  let frontKey: string | null = null;
+  if (front) {
+    const stored = await storeProductImage(id, front);
+    if (!stored.key) return { error: stored.error };
+    frontKey = stored.key;
+  }
+  const extras = await storeExtraImages(id, pickedImages(formData, "extraImages").slice(0, MAX_EXTRA_IMAGES));
+  if (extras.error) return { error: extras.error };
+
+  const { error: insertError } = await admin
+    .from("shop_products")
+    .insert({ id, ...value, image_key: imageKey, front_image_key: frontKey, extra_image_keys: extras.keys });
   if (insertError) {
-    if (imageKey) await deleteStoredObject(imageKey).catch(() => {});
+    const stored = [imageKey, frontKey, ...extras.keys].filter((key): key is string => Boolean(key));
+    await Promise.all(stored.map((key) => deleteStoredObject(key).catch(() => {})));
     return { error: insertError.message };
   }
   revalidateShop();
@@ -159,12 +202,44 @@ export async function updateShopProductAction(productId: string, _state: { error
     imageKey = null;
   }
 
+  // Front layer: replace, remove or keep.
+  let frontKey = existing.front_image_key;
+  const front = pickedImage(formData, "frontImage");
+  if (front) {
+    const stored = await storeProductImage(productId, front);
+    if (!stored.key) return { error: stored.error };
+    frontKey = stored.key;
+  } else if (formData.get("removeFront") === "on") {
+    frontKey = null;
+  }
+
+  // Extra photos: drop the ticked ones, append the new ones.
+  const removeExtra = new Set(formData.getAll("removeExtra").map(String));
+  const keptExtras = existing.extra_image_keys.filter((key) => !removeExtra.has(key));
+  const added = await storeExtraImages(
+    productId,
+    pickedImages(formData, "extraImages").slice(0, Math.max(MAX_EXTRA_IMAGES - keptExtras.length, 0)),
+  );
+  if (added.error) return { error: added.error };
+  const extraKeys = [...keptExtras, ...added.keys];
+
   const { error: updateError } = await admin
     .from("shop_products")
-    .update({ ...value, image_key: imageKey, updated_at: new Date().toISOString() })
+    .update({
+      ...value,
+      image_key: imageKey,
+      front_image_key: frontKey,
+      extra_image_keys: extraKeys,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", productId);
   if (updateError) return { error: updateError.message };
-  if (oldKey && oldKey !== imageKey) await deleteStoredObject(oldKey).catch(() => {});
+  const gone = [
+    oldKey && oldKey !== imageKey ? oldKey : null,
+    existing.front_image_key && existing.front_image_key !== frontKey ? existing.front_image_key : null,
+    ...existing.extra_image_keys.filter((key) => removeExtra.has(key)),
+  ].filter((key): key is string => isShopImageKey(key, productId));
+  await Promise.all(gone.map((key) => deleteStoredObject(key).catch(() => {})));
 
   revalidateShop();
   redirect("/admin/shop?saved=1");
@@ -186,7 +261,12 @@ export async function deleteShopProductAction(productId: string) {
   // Orders keep their copied name and price; their product_id becomes null.
   const { error } = await admin.from("shop_products").delete().eq("id", productId);
   if (error) throw new Error(error.message);
-  if (existing && isShopImageKey(existing.image_key, productId)) await deleteStoredObject(existing.image_key).catch(() => {});
+  if (existing) {
+    const keys = [existing.image_key, existing.front_image_key, ...existing.extra_image_keys];
+    await Promise.all(
+      keys.filter((key): key is string => isShopImageKey(key, productId)).map((key) => deleteStoredObject(key).catch(() => {})),
+    );
+  }
   revalidateShop();
 }
 
