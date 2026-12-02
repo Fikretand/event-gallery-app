@@ -387,6 +387,8 @@ export interface Dict {
     formPasswordPlaceholder: string;
     /** Shown under the password field, and when the server rejects a weak one. */
     formPasswordRule: string;
+    formAuthUnavailable: string;
+    formInvalidLogin: string;
     /** The set-new-password form, which used to be English on every locale. */
     resetForm: {
       eyebrow: string;

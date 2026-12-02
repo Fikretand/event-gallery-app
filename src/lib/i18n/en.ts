@@ -365,6 +365,8 @@ export const dict: Dict = {
     },
     formPassword: "Password",
     formPasswordPlaceholder: "At least 8 characters",
+    formAuthUnavailable: "Sign-in is not responding right now. Wait a minute and try again; your password is fine.",
+    formInvalidLogin: "Wrong email or password.",
     formPasswordRule:
       "At least 8 characters, with an upper and a lower case letter, a number, and one symbol (e.g. ! ? # @).",
     resetForm: {

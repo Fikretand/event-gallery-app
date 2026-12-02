@@ -5,6 +5,7 @@ import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 
 import { normalizeAccountType } from "@/lib/account";
+import { AUTH_UNAVAILABLE, INVALID_LOGIN } from "@/lib/auth-errors";
 import { passwordMeetsPolicy, WEAK_PASSWORD } from "@/lib/password-policy";
 import type { AccountType } from "@/lib/types";
 import { PasswordInput } from "@/components/password-input";
@@ -33,6 +34,8 @@ type AuthStrings = Pick<
   | "passwordHide"
   | "formPasswordPlaceholder"
   | "formPasswordRule"
+  | "formAuthUnavailable"
+  | "formInvalidLogin"
   | "passwordRules"
   | "formForgotPassword"
   | "formLoginBtn"
@@ -59,6 +62,8 @@ const EN_STRINGS: AuthStrings = {
   passwordShow: "Show",
   passwordHide: "Hide",
   formPasswordPlaceholder: "At least 8 characters",
+  formAuthUnavailable: "Sign-in is not responding right now. Wait a minute and try again; your password is fine.",
+  formInvalidLogin: "Wrong email or password.",
   formPasswordRule:
     "At least 8 characters, with an upper and a lower case letter, a number, and one symbol (e.g. ! ? # @).",
   passwordRules: {
@@ -193,7 +198,13 @@ export function AuthForm({
 
         {state?.error ? (
           <div role="alert" className="notice notice-error">
-            {state.error === WEAK_PASSWORD ? s.formPasswordRule : state.error}
+            {state.error === WEAK_PASSWORD
+              ? s.formPasswordRule
+              : state.error === AUTH_UNAVAILABLE
+                ? s.formAuthUnavailable
+                : state.error === INVALID_LOGIN
+                  ? s.formInvalidLogin
+                  : state.error}
           </div>
         ) : null}
 

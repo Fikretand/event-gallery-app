@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 
 import { isValidPublicProfileUrl, normalizeAccountType, resolveAccountRedirect } from "@/lib/account";
 import { SIGNUP_COOKIE } from "@/lib/analytics";
+import { authErrorCode } from "@/lib/auth-errors";
 import { getAccountTypeForUser, getRequiredUser, getUserProfile } from "@/lib/auth";
 import { GALLERY_UNLOCK_RATE_LIMIT, PROFILE_AVATAR_MAX_MB } from "@/lib/constants";
 import { env } from "@/lib/env";
@@ -63,7 +64,7 @@ export async function loginAction(_: { error?: string } | undefined | void, form
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    return { error: error.message };
+    return { error: authErrorCode(error) };
   }
 
   const accountType = await getAccountTypeForUser(supabase, data.user.id, data.user.user_metadata?.account_type);
@@ -118,7 +119,7 @@ export async function signupAction(_: { error?: string } | undefined | void, for
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: authErrorCode(error) };
   }
 
   // Read once by the analytics component, which sends `sign_up` only if the
@@ -152,7 +153,7 @@ export async function requestPasswordResetAction(
     if (error.code === "over_email_send_rate_limit" || error.status === 429) {
       return { error: RESET_RATE_LIMITED };
     }
-    return { error: error.message };
+    return { error: authErrorCode(error) };
   }
 
   return { success: RESET_LINK_SENT };
