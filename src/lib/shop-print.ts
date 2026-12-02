@@ -1,4 +1,7 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
+import sharp from "sharp";
+
+import { edgeColor } from "@/lib/shop-shared";
 
 /**
  * Print files for shop orders: the customer's card as a PDF page the size it
@@ -39,6 +42,12 @@ export async function cardPrintPdf(png: Buffer, printSize: string | null | undef
   const pdf = await PDFDocument.create();
   pdf.setTitle("Confetti kartica");
   const page = pdf.addPage([pageW, pageH]);
+  // Fill the page with the card's edge colour first, so a card that does not
+  // match the page's proportions prints edge to edge without paper strips.
+  const small = await sharp(png).resize(124).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const hex = edgeColor(small.data, small.info.width, small.info.height, 2);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: rgb(r, g, b) });
   const image = await pdf.embedPng(png);
   const scale = Math.min(pageW / image.width, pageH / image.height);
   const w = image.width * scale;

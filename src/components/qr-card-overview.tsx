@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { ShopOrderCard, type ShopCardProduct, type ShopCardStrings } from "@/components/shop-order-card";
 import type { Dict } from "@/lib/i18n/index";
 import { CARD_PRESETS } from "@/lib/qr-card-editor/presets";
+import { edgeColor } from "@/lib/shop-shared";
 import {
   downloadCardPdf,
   readDraft,
@@ -16,6 +17,21 @@ import {
 } from "@/lib/qr-card-editor/render";
 
 type Strings = Dict["dashboard"]["qrCard"]["page"];
+
+/** The colour along the rendered card's edge (see edgeColor), read from a small copy. */
+async function cardEdgeColor(url: string): Promise<string> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const w = 124, h = Math.round((img.naturalHeight / img.naturalWidth) * w);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.drawImage(img, 0, 0, w, h);
+  return edgeColor(ctx.getImageData(0, 0, w, h).data, w, h, 2);
+}
 
 /** The stands and holders a paying customer can order with this card in them. */
 export type CardShop = {
@@ -52,6 +68,7 @@ export function QrCardOverview({
 }) {
   const router = useRouter();
   const [preview, setPreview] = useState<string | null>(null);
+  const [cardEdge, setCardEdge] = useState<string | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"pdf" | "png" | null>(null);
@@ -64,7 +81,10 @@ export function QrCardOverview({
       if (!cancelled) setHasDraft(Boolean(draft));
       try {
         const url = await renderCardImage(draft ? { json: draft.canvas } : { preset: CARD_PRESETS[0] }, card, 0.6);
-        if (!cancelled) setPreview(url);
+        if (!cancelled) {
+          setPreview(url);
+          setCardEdge(await cardEdgeColor(url).catch(() => null));
+        }
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -170,6 +190,7 @@ export function QrCardOverview({
                   product={product}
                   slug={slug}
                   cardPreview={preview}
+                  cardEdge={cardEdge}
                   getCard={cardForOrder}
                   strings={shop.strings}
                 />

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cardPlacement,
+  edgeColor,
   gallerySlides,
   formatKm,
   isOrderCardKey,
@@ -124,5 +125,21 @@ describe("gallerySlides", () => {
     expect(gallerySlides("main", ["design", "sizes"])).toEqual({ slides: ["design", "main", "sizes"], cardSlide: 1 });
     expect(gallerySlides("main", [])).toEqual({ slides: ["main"], cardSlide: 0 });
     expect(gallerySlides(null, ["a"])).toEqual({ slides: ["a"], cardSlide: -1 });
+  });
+});
+
+describe("edgeColor", () => {
+  it("averages the border, not the middle", () => {
+    const w = 20, h = 30, px = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      const edge = x < 4 || y < 4 || x >= w - 4 || y >= h - 4;
+      px.set(edge ? [0x2f, 0x4a, 0x3c, 255] : [255, 255, 255, 255], o);
+    }
+    expect(edgeColor(px, w, h)).toBe("#2f4a3c");
+  });
+
+  it("falls back to card paper when everything is transparent", () => {
+    expect(edgeColor(new Uint8Array(4 * 4 * 4), 4, 4)).toBe("#f7f2ea");
   });
 });

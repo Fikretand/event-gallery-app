@@ -106,6 +106,31 @@ export function cardPlacement(product: Pick<ShopProduct, "card_x" | "card_y" | "
   return { left: x, top: y, width: w, height: Math.round(h * 100) / 100 };
 }
 
+/**
+ * The colour along a card's outer edge, as "#rrggbb": the average of a thin
+ * band around all four sides. When the card is shorter or narrower than the
+ * spot it fills (a 10 × 15 frame holds an A-format card), the gap is filled
+ * with this colour, on screen and in the print file, so the card reads as one
+ * printed sheet instead of a card with paper strips around it.
+ */
+export function edgeColor(rgba: Uint8ClampedArray | Uint8Array | Buffer, width: number, height: number, band = 4): string {
+  let r = 0, g = 0, b = 0, n = 0;
+  const take = (x: number, y: number) => {
+    const o = (y * width + x) * 4;
+    if (rgba[o + 3] === 0) return;
+    r += rgba[o]; g += rgba[o + 1]; b += rgba[o + 2]; n++;
+  };
+  const stepX = Math.max(1, Math.floor(width / 64));
+  const stepY = Math.max(1, Math.floor(height / 64));
+  for (let d = 0; d < band; d++) {
+    for (let x = 0; x < width; x += stepX) { take(x, d); take(x, height - 1 - d); }
+    for (let y = 0; y < height; y += stepY) { take(d, y); take(width - 1 - d, y); }
+  }
+  if (n === 0) return "#f7f2ea";
+  const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, "0");
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
 /** Round to whole fenings (2 decimals) without floating-point drift. */
 export function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;

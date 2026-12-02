@@ -54,6 +54,7 @@ export function ShopOrderCard({
   product,
   slug,
   cardPreview,
+  cardEdge,
   getCard,
   strings: s,
 }: {
@@ -61,6 +62,8 @@ export function ShopOrderCard({
   slug: string;
   /** The customer's card as a small image, or null while it is being drawn. */
   cardPreview: string | null;
+  /** The colour along the card's edge; fills the spot around the card. */
+  cardEdge?: string | null;
   /** Draws the card at print size and returns it as a PNG. */
   getCard: () => Promise<Blob>;
   strings: ShopCardStrings;
@@ -119,20 +122,34 @@ export function ShopOrderCard({
           <img src={current} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : null}
         {showsCard && cardPreview ? (
-          // The card keeps its own proportions inside the photographed card,
-          // on the same cream paper, the way it is printed to fit.
+          // The card keeps its proportions inside the photographed card; the
+          // rest of the spot takes the card's own edge colour, as it is printed.
           <span
-            className="absolute flex items-center justify-center overflow-hidden bg-paper"
+            className="absolute flex items-center justify-center overflow-hidden"
             style={{
               left: `${product.place.left}%`,
               top: `${product.place.top}%`,
               width: `${product.place.width}%`,
               height: `${product.place.height}%`,
+              backgroundColor: cardEdge ?? "var(--color-paper)",
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={cardPreview} alt="" className="h-full w-full object-contain" />
           </span>
+        ) : null}
+        {showsCard && cardPreview && current ? (
+          // The photo's own light and shadow on the blank card, multiplied over
+          // the customer's card, so it reads as photographed in the stand.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={current}
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80 mix-blend-multiply"
+            style={{
+              clipPath: `inset(${product.place.top}% ${100 - product.place.left - product.place.width}% ${100 - product.place.top - product.place.height}% ${product.place.left}%)`,
+            }}
+          />
         ) : null}
         {showsCard && product.frontUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

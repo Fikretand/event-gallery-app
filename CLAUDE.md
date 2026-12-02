@@ -298,8 +298,10 @@ These are loaded server-side by Resvg for the poster API, and client-side via
 - **Photos per product (2026-12-02, round8c):** the main photo is a
   straight-on shot the customer's card is drawn on; `card_h` gives the card's
   real height (AI-generated cards are not exactly A-format; the customer's
-  card is `object-contain` on paper inside that box, as it is printed to
-  fit); `front_image_key` is a transparent layer (ring, clip, wooden base)
+  card is `object-contain` inside that box and the rest of the box takes
+  the card's own edge colour (`edgeColor`, tested), on screen and in the print
+  PDF, so a dark card never gets paper strips; the photo's own light is
+  multiplied over the card at 80 % so it reads as photographed); `front_image_key` is a transparent layer (ring, clip, wooden base)
   drawn over the card; `extra_image_keys` are more photos. Customers see
   `gallerySlides`: extra #1, the card photo, then the rest. The five Temu
   products have "Vaš dizajn ovdje" / card photo / sizes (sizes only from
