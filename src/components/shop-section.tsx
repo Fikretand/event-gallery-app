@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { getDictionary, localePrefix, type Locale } from "@/lib/i18n/index";
-import { canUseShop, formatKm, listOrdersForUser, listShopProducts, type ShopOrderStatus } from "@/lib/shop";
+import { canUseShop, formatKm, listOrdersForUser, listShopProducts, orderTotal, type ShopOrderStatus } from "@/lib/shop";
 import type { UserRecord } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
@@ -24,7 +24,9 @@ export async function ShopSection({
   className?: string;
 }) {
   if (!profile || !canUseShop(profile)) return null;
-  const [products, orders] = await Promise.all([listShopProducts(), listOrdersForUser(profile.id, 10)]);
+  const [products, allOrders] = await Promise.all([listShopProducts(), listOrdersForUser(profile.id, 10)]);
+  // A card order that was never paid is not an order yet.
+  const orders = allOrders.filter((order) => !(order.payment_method === "whop" && order.payment_status === "pending" && order.status === "new"));
   const s = getDictionary(locale).shop;
   const isAdmin = profile.role === "admin";
 
@@ -92,7 +94,7 @@ export async function ShopSection({
                 <span className="text-ink">
                   <span className="num">{order.quantity}</span> × {order.product_name}
                   {order.event_title ? <span className="text-ink-2">, {order.event_title}</span> : null}
-                  <span className="num text-ink-2"> ({formatKm(order.unit_price * order.quantity)})</span>
+                  <span className="num text-ink-2"> ({formatKm(orderTotal(order))})</span>
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="meta">{formatDate(order.created_at, locale)}</span>

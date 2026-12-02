@@ -32,7 +32,13 @@ function normalizeProduct(row: ShopProduct): ShopProduct {
 }
 
 function normalizeOrder(row: ShopOrder): ShopOrder {
-  return { ...row, unit_price: Number(row.unit_price) };
+  return {
+    ...row,
+    unit_price: Number(row.unit_price),
+    shipping_fee: Number(row.shipping_fee ?? 0),
+    payment_method: row.payment_method ?? "cod",
+    payment_status: row.payment_status ?? "unpaid",
+  };
 }
 
 /** Who sees the shop in their dashboard: accounts that paid for a plan, and admins. */

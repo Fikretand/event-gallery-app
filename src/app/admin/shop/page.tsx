@@ -9,6 +9,7 @@ import {
   marginPercent,
   orderCardUrls,
   orderCustomers,
+  orderTotal,
   roundMoney,
   unitCost,
   unitMargin,
@@ -39,6 +40,9 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
   const sold = roundMoney(
     orders.filter((o) => o.status === "confirmed" || o.status === "delivered").reduce((sum, o) => sum + o.unit_price * o.quantity, 0),
   );
+  const paidByCard = roundMoney(
+    orders.filter((o) => o.payment_method === "whop" && o.payment_status === "paid").reduce((sum, o) => sum + orderTotal(o), 0),
+  );
 
   const openList = orders.filter((o) => o.status === "new" || o.status === "confirmed");
   const doneList = orders.filter((o) => o.status === "delivered" || o.status === "cancelled");
@@ -60,9 +64,37 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
                       {ORDER_STATUS_LABELS[order.status]}
                     </span>
                   </div>
-                  <p className="mt-1 text-ink-2">
-                    <span className="num">{formatKm(order.unit_price * order.quantity)}</span> ({formatKm(order.unit_price)} each)
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-ink-2">
+                    <span>
+                      <span className="num font-semibold text-ink">{formatKm(orderTotal(order))}</span> ({formatKm(order.unit_price)} each
+                      {order.shipping_fee > 0 ? <>, delivery {formatKm(order.shipping_fee)}</> : null})
+                    </span>
+                    <span
+                      className={`chip ${
+                        order.payment_method === "cod"
+                          ? ""
+                          : order.payment_status === "paid"
+                            ? "chip-moss"
+                            : order.payment_status === "refunded"
+                              ? ""
+                              : "chip-warning"
+                      }`}
+                    >
+                      {order.payment_method === "cod"
+                        ? "Cash on delivery"
+                        : order.payment_status === "paid"
+                          ? `Paid by card${order.paid_at ? `, ${day(order.paid_at)}` : ""}`
+                          : order.payment_status === "refunded"
+                            ? "Refunded"
+                            : "Card: awaiting payment"}
+                    </span>
                   </p>
+                  {order.ship_address ? (
+                    <p className="mt-1 text-sm text-ink">
+                      Ship to: {order.ship_name}, {order.ship_phone}, {order.ship_address}, {order.ship_postal ? `${order.ship_postal} ` : ""}
+                      {order.ship_city}
+                    </p>
+                  ) : null}
                   {(() => {
                     const who = order.user_id ? customers.get(order.user_id) : undefined;
                     const email = who?.email ?? order.customer_email;
@@ -132,12 +164,13 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
         </p>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {[
           ["Invested", formatKm(invested)],
           ["Stock at cost", formatKm(stockCost)],
           ["Stock at sale price", formatKm(stockValue)],
           ["Sold (confirmed)", formatKm(sold)],
+          ["Paid by card", formatKm(paidByCard)],
           ["New orders", String(openOrders)],
         ].map(([label, value]) => (
           <div key={label} className="card px-4 py-3">

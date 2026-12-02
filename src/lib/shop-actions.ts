@@ -7,11 +7,18 @@ import { redirect } from "next/navigation";
 import sharp from "sharp";
 
 import { getRequiredUser } from "@/lib/auth";
+import { createWhopShopCheckout } from "@/lib/billing";
+import { env, hasWhop } from "@/lib/env";
+import { absoluteUrl } from "@/lib/utils";
 import {
   MAX_ORDER_QUANTITY,
   ORDER_STATUSES,
+  PAYMENT_METHODS,
+  SHIPPING_FEE_KM,
   canUseShop,
   cardPlacement,
+  orderTotal,
+  readDelivery,
   isOrderCardKey,
   getProduct,
   isShopImageKey,
@@ -376,7 +383,16 @@ export async function deleteShopOrderAction(orderId: string) {
   revalidateShop();
 }
 
-export type PlaceOrderState = { error?: string; ok?: boolean } | undefined;
+export type PlaceOrderState =
+  | {
+      error?: string;
+      /** Which delivery field is missing, when error is "delivery". */
+      field?: string;
+      ok?: boolean;
+      /** For a card payment: the Whop checkout to open. */
+      checkout?: { checkoutConfiguration: string; url: string; environment: "production" | "sandbox" };
+    }
+  | undefined;
 
 const CARD_MAX_BYTES = 5 * 1024 * 1024; // under the 6 MB server-action body limit
 
@@ -411,6 +427,18 @@ export async function placeShopOrderAction(productId: string, slug: string, form
 
   const quantity = parseQuantity(String(formData.get("quantity") ?? ""));
   if (!quantity || quantity < 1 || quantity > MAX_ORDER_QUANTITY) return { error: "quantity" };
+
+  const method = String(formData.get("paymentMethod") ?? "cod");
+  if (!(PAYMENT_METHODS as readonly string[]).includes(method)) return { error: "failed" };
+  if (method === "whop" && !hasWhop) return { error: "payment_unavailable" };
+  const delivery = readDelivery({
+    name: formData.get("shipName"),
+    phone: formData.get("shipPhone"),
+    address: formData.get("shipAddress"),
+    city: formData.get("shipCity"),
+    postal: formData.get("shipPostal"),
+  });
+  if (!delivery.value) return { error: "delivery", field: delivery.missing };
 
   const product = await getProduct(productId);
   if (!product || !product.is_active || product.sale_price <= 0) return { error: "unavailable" };
@@ -448,13 +476,43 @@ export async function placeShopOrderAction(productId: string, slug: string, form
     event_id: event.id,
     event_title: event.title,
     card_image_key: cardKey,
+    payment_method: method,
+    payment_status: method === "whop" ? "pending" : "unpaid",
+    shipping_fee: SHIPPING_FEE_KM,
+    ship_name: delivery.value.name,
+    ship_phone: delivery.value.phone,
+    ship_address: delivery.value.address,
+    ship_city: delivery.value.city,
+    ship_postal: delivery.value.postal || null,
   });
   if (error) {
     console.error("[shop] order failed", error.message);
     await deleteStoredObject(cardKey).catch(() => {});
     return { error: "failed" };
   }
+
   revalidatePath("/admin/shop");
   revalidatePath("/", "layout");
-  return { ok: true };
+  if (method !== "whop") return { ok: true };
+
+  // Card: a Whop checkout for exactly this order's total. The order already
+  // exists as "awaiting payment"; the webhook marks it paid.
+  try {
+    const checkout = await createWhopShopCheckout({
+      orderId,
+      amountKm: orderTotal({ unit_price: product.sale_price, quantity, shipping_fee: SHIPPING_FEE_KM }),
+      title: `${quantity} × ${product.name}`,
+      redirectUrl: absoluteUrl(`/bs/dashboard/events/${encodeURIComponent(slug)}/qr/stalci?paid=1`),
+    });
+    await admin.from("shop_orders").update({ whop_checkout_id: checkout.id }).eq("id", orderId);
+    return {
+      ok: true,
+      checkout: { checkoutConfiguration: checkout.id, url: checkout.url, environment: env.whopEnvironment },
+    };
+  } catch (cause) {
+    console.error("[shop] whop checkout failed", cause instanceof Error ? cause.message : cause);
+    // Keep the order: the owner can still settle it by hand or switch it to delivery payment.
+    await admin.from("shop_orders").update({ payment_status: "unpaid" }).eq("id", orderId);
+    return { error: "payment_failed" };
+  }
 }

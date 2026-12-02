@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 
-import { placeShopOrderAction, type PlaceOrderState } from "@/lib/shop-actions";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
-import { formatKm, gallerySlides } from "@/lib/shop-shared";
+import { WhopCheckoutDialog, type CheckoutDialogStrings } from "@/components/whop-checkout-dialog";
+import { placeShopOrderAction, type PlaceOrderState } from "@/lib/shop-actions";
+import { SHIPPING_FEE_KM, formatKm, gallerySlides, orderTotal, type Delivery, type PaymentMethod } from "@/lib/shop-shared";
 import { t } from "@/lib/i18n/index";
 
 export type ShopCardProduct = {
@@ -43,6 +44,37 @@ export type ShopCardStrings = {
   errorUnavailable: string;
   errorCard: string;
   errorFailed: string;
+  continue: string;
+  back: string;
+  deliveryTitle: string;
+  shipName: string;
+  shipPhone: string;
+  shipAddress: string;
+  shipCity: string;
+  shipPostal: string;
+  payTitle: string;
+  payCod: string;
+  payCodHint: string;
+  payCard: string;
+  payCardHint: string;
+  pieces: string;
+  delivery: string;
+  toPay: string;
+  orderCod: string;
+  orderCard: string;
+  errorDelivery: string;
+  errorPayment: string;
+  orderedCod: string;
+  paidThanks: string;
+};
+
+/** What the customer is asked for at checkout, filled from their profile. */
+export type ShopCheckoutSetup = {
+  delivery: Delivery;
+  /** Card payment through Whop is set up on this server. */
+  cardPayment: boolean;
+  buyerEmail?: string;
+  dialog: CheckoutDialogStrings;
 };
 
 /**
@@ -56,6 +88,7 @@ export function ShopOrderCard({
   cardPreview,
   cardEdge,
   getCard,
+  checkout,
   strings: s,
 }: {
   product: ShopCardProduct;
@@ -66,6 +99,7 @@ export function ShopOrderCard({
   cardEdge?: string | null;
   /** Draws the card at print size and returns it as a PNG. */
   getCard: () => Promise<Blob>;
+  checkout: ShopCheckoutSetup;
   strings: ShopCardStrings;
 }) {
   const [quantity, setQuantity] = useState(1);
@@ -77,6 +111,18 @@ export function ShopOrderCard({
   const [note, setNote] = useState("");
   const [state, setState] = useState<PlaceOrderState>(undefined);
   const [pending, startTransition] = useTransition();
+  const [step, setStep] = useState<"pieces" | "checkout">("pieces");
+  const [delivery, setDelivery] = useState<Delivery>(checkout.delivery);
+  const [method, setMethod] = useState<PaymentMethod>(checkout.cardPayment ? "whop" : "cod");
+  const [session, setSession] = useState<NonNullable<PlaceOrderState>["checkout"] | null>(null);
+  const total = orderTotal({ unit_price: product.price, quantity, shipping_fee: SHIPPING_FEE_KM });
+  const fieldLabel: Record<keyof Delivery, string> = {
+    name: s.shipName,
+    phone: s.shipPhone,
+    address: s.shipAddress,
+    city: s.shipCity,
+    postal: s.shipPostal,
+  };
 
   const errorText =
     state?.error === "quantity"
@@ -87,9 +133,13 @@ export function ShopOrderCard({
           ? s.errorCard
           : state?.error === "unavailable" || state?.error === "not_allowed"
             ? s.errorUnavailable
-            : state?.error
-              ? s.errorFailed
-              : null;
+            : state?.error === "delivery"
+              ? t(s.errorDelivery, { field: fieldLabel[(state.field as keyof Delivery) ?? "name"] ?? s.shipName })
+              : state?.error === "payment_failed" || state?.error === "payment_unavailable"
+                ? s.errorPayment
+                : state?.error
+                  ? s.errorFailed
+                  : null;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,8 +156,16 @@ export function ShopOrderCard({
       data.set("quantity", String(quantity));
       data.set("note", note);
       data.set("card", card, "kartica.png");
+      data.set("paymentMethod", method);
+      data.set("shipName", delivery.name);
+      data.set("shipPhone", delivery.phone);
+      data.set("shipAddress", delivery.address);
+      data.set("shipCity", delivery.city);
+      data.set("shipPostal", delivery.postal);
       try {
-        setState(await placeShopOrderAction(product.id, slug, data));
+        const result = await placeShopOrderAction(product.id, slug, data);
+        setState(result);
+        if (result?.checkout) setSession(result.checkout);
       } catch {
         setState({ error: "failed" });
       }
@@ -201,12 +259,16 @@ export function ShopOrderCard({
           <span className="meta ml-auto">{t(s.inStock, { count: product.stock })}</span>
         </p>
 
-        {state?.ok ? (
+        {state?.ok && !state.checkout ? (
           <p role="status" className="notice notice-success mt-auto">
-            {s.ordered}
+            {s.orderedCod}
           </p>
-        ) : (
-          <form onSubmit={submit} className="mt-auto space-y-3">
+        ) : state?.ok && state.checkout && !session ? (
+          <p role="status" className="notice mt-auto">
+            {s.paidThanks}
+          </p>
+        ) : step === "pieces" ? (
+          <div className="mt-auto space-y-3">
             <div className="flex items-end gap-3">
               <label className="flex w-24 flex-col gap-1.5">
                 <span className="field-label">{s.quantity}</span>
@@ -234,17 +296,92 @@ export function ShopOrderCard({
                 className="field min-h-16 py-2.5"
               />
             </label>
+            <button type="button" onClick={() => setStep("checkout")} className="btn btn-primary w-full">
+              {s.order}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="mt-auto space-y-4">
+            <fieldset className="space-y-2.5">
+              <legend className="field-label">{s.deliveryTitle}</legend>
+              {(["name", "phone", "address", "city", "postal"] as const).map((key) => (
+                <label key={key} className="flex flex-col gap-1">
+                  <span className="text-sm text-ink-2">{fieldLabel[key]}</span>
+                  <input
+                    value={delivery[key]}
+                    onChange={(e) => setDelivery((current) => ({ ...current, [key]: e.target.value }))}
+                    required={key !== "postal"}
+                    inputMode={key === "phone" ? "tel" : key === "postal" ? "numeric" : undefined}
+                    autoComplete={
+                      key === "name" ? "name" : key === "phone" ? "tel" : key === "address" ? "street-address" : key === "city" ? "address-level2" : "postal-code"
+                    }
+                    className="field"
+                  />
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className="space-y-2">
+              <legend className="field-label">{s.payTitle}</legend>
+              {checkout.cardPayment ? (
+                <label className="check-row items-start">
+                  <input type="radio" name={`pay-${product.id}`} checked={method === "whop"} onChange={() => setMethod("whop")} className="mt-1 size-4" />
+                  <span>
+                    <span className="block font-semibold text-ink">{s.payCard}</span>
+                    <span className="block text-sm text-ink-2">{s.payCardHint}</span>
+                  </span>
+                </label>
+              ) : null}
+              <label className="check-row items-start">
+                <input type="radio" name={`pay-${product.id}`} checked={method === "cod"} onChange={() => setMethod("cod")} className="mt-1 size-4" />
+                <span>
+                  <span className="block font-semibold text-ink">{s.payCod}</span>
+                  <span className="block text-sm text-ink-2">{s.payCodHint}</span>
+                </span>
+              </label>
+            </fieldset>
+
+            <dl className="well space-y-1 px-4 py-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">
+                  {s.pieces} ({quantity})
+                </dt>
+                <dd className="num text-ink">{formatKm(product.price * quantity)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">{s.delivery}</dt>
+                <dd className="num text-ink">{formatKm(SHIPPING_FEE_KM)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-t border-rule pt-1.5 font-semibold">
+                <dt className="text-ink">{s.toPay}</dt>
+                <dd className="num text-ink">{formatKm(total)}</dd>
+              </div>
+            </dl>
+
             {errorText ? (
               <p role="alert" className="notice notice-error">
                 {errorText}
               </p>
             ) : null}
-            <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary w-full">
-              {pending ? s.ordering : s.order}
-            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setStep("pieces")} disabled={pending} className="btn btn-secondary">
+                {s.back}
+              </button>
+              <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary flex-1">
+                {pending ? s.ordering : method === "whop" ? s.orderCard : s.orderCod}
+              </button>
+            </div>
           </form>
         )}
       </div>
+      {session ? (
+        <WhopCheckoutDialog
+          session={session}
+          buyerEmail={checkout.buyerEmail}
+          strings={checkout.dialog}
+          onClose={() => setSession(null)}
+        />
+      ) : null}
     </li>
   );
 }

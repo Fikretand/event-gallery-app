@@ -10,6 +10,7 @@ import {
 } from "@/lib/billing";
 import { env } from "@/lib/env";
 import { markLeadRedeemed } from "@/lib/leads";
+import { markShopOrderPaid, markShopOrderRefunded, shopOrderIdFrom } from "@/lib/shop-payments";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { SubscriptionStatus } from "@/lib/types";
 
@@ -171,6 +172,18 @@ export async function POST(request: Request) {
   // way to tell "handled" apart from "silently ignored" after the fact.
   console.log("[whop-webhook] received", type);
 
+  // ── Stand orders (metadata.shopOrderId) never touch the account ──────────
+  const shopData = event.data as { metadata?: Record<string, unknown> | null; id?: string } | undefined;
+  const shopOrderId = shopOrderIdFrom(shopData?.metadata);
+  if (shopOrderId) {
+    if (type === "payment.succeeded") {
+      const note = await markShopOrderPaid(shopOrderId, shopData?.id ?? null);
+      console.log("[whop-webhook] stand order", { shopOrderId, note });
+      return NextResponse.json({ received: true, event: type, note: `stand order ${note}` });
+    }
+    return NextResponse.json({ received: true, event: type, note: "stand order event ignored" });
+  }
+
   // ── Map the event onto a single account update ───────────────────────────
   let resolved: Resolution;
   let email: string | null = null;
@@ -217,6 +230,15 @@ export async function POST(request: Request) {
         return NextResponse.json({ received: true, event: type, note: `refund ${refund.status ?? "unknown"}` });
       }
       const payment = await whopRequest<WhopPayment>(`/payments/${encodeURIComponent(paymentId)}`);
+      const refundedShopOrder = shopOrderIdFrom(payment.metadata);
+      if (refundedShopOrder) {
+        if (payment.substatus === "partially_refunded") {
+          return NextResponse.json({ received: true, event: type, note: "stand order partial refund" });
+        }
+        const note = await markShopOrderRefunded(refundedShopOrder);
+        console.log("[whop-webhook] stand order", { shopOrderId: refundedShopOrder, note });
+        return NextResponse.json({ received: true, event: type, note: `stand order ${note}` });
+      }
       if (payment.substatus === "partially_refunded") {
         // A goodwill partial refund is not a cancellation; log it for a human.
         console.log("[whop-webhook] partial refund left the account alone", { paymentId: payment.id });

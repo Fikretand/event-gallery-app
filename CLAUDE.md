@@ -309,6 +309,23 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   Banana) shots; sources and finished files are in the owner's
   `Desktop/Temu narudzba` folder. Admin form: card height slider, front layer
   upload, extra photos add/remove; uploads are WebP ≤ 1024 px with alpha.
+- **Delivery and payment (2026-12-02, round8e):** ordering is two steps:
+  pieces + note, then delivery (name, phone, address, city, optional postal;
+  filled from the profile, `readDelivery`, tested) and payment. **Delivery
+  is 12 KM either way** (`SHIPPING_FEE_KM`, `orderTotal`, tested; owner's
+  call). Cash on delivery (`cod`): the order arrives as New. Card (`whop`):
+  the order is stored as "awaiting payment", then `createWhopShopCheckout`
+  (billing.ts) opens a Whop checkout for exactly the order total, an inline
+  one-time hidden variant under the product "Confetti – kartica na stalku"
+  (found by title or created on first use, `ensureWhopShopProduct`), with
+  `metadata.shopOrderId` and no `userId`. The Whop webhook handles any event
+  carrying `shopOrderId` before the account code (`shop-payments.ts`):
+  `payment.succeeded` marks it paid + confirmed and takes stock, a full
+  refund cancels it and gives stock back, everything else is ignored, and
+  the account's subscription is never touched (route tests). Unpaid card
+  orders are hidden from the customer's lists; admin sees them as "Card:
+  awaiting payment". **All WHOP_* env vars are production-only in Vercel**,
+  so card payment works only on www.confetti.ba, not on previews.
 - Tables `shop_products`, `shop_orders`: service role only. Migrations
   `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
   `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02) and

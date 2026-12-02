@@ -46,6 +46,42 @@ export function gallerySlides<T>(main: T | null, extras: T[]): { slides: T[]; ca
 /** The QR card's proportions (A4 portrait, the editor's 1240 × 1754 canvas). */
 export const CARD_ASPECT = 1754 / 1240;
 
+export const PAYMENT_METHODS = ["cod", "whop"] as const;
+/** cod = pouzeće (paid to the courier), whop = card, paid at once. */
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type PaymentStatus = "unpaid" | "pending" | "paid" | "refunded";
+
+/** Delivery, KM, the same for both ways of paying (owner, 2026-12-02). */
+export const SHIPPING_FEE_KM = 12;
+
+/** What the customer pays for an order: pieces plus delivery. */
+export function orderTotal(order: { unit_price: number; quantity: number; shipping_fee?: number | null }) {
+  return roundMoney(Number(order.unit_price) * order.quantity + Number(order.shipping_fee ?? 0));
+}
+
+export type Delivery = { name: string; phone: string; address: string; city: string; postal: string };
+
+/**
+ * Clean the delivery fields a customer typed. Returns the field that is
+ * missing or wrong, or the cleaned values. Name, phone, address and city are
+ * needed to send a parcel; the postal code is optional (the courier finds it).
+ */
+export function readDelivery(raw: Partial<Record<keyof Delivery, unknown>>): { value?: Delivery; missing?: keyof Delivery } {
+  const text = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const value: Delivery = {
+    name: text(raw.name, 120),
+    phone: text(raw.phone, 40),
+    address: text(raw.address, 200),
+    city: text(raw.city, 80),
+    postal: text(raw.postal, 12),
+  };
+  if (value.name.length < 2) return { missing: "name" };
+  if (value.phone.replace(/[^\d]/g, "").length < 6) return { missing: "phone" };
+  if (value.address.length < 3) return { missing: "address" };
+  if (value.city.length < 2) return { missing: "city" };
+  return { value };
+}
+
 export const ORDER_STATUSES = ["new", "confirmed", "delivered", "cancelled"] as const;
 export type ShopOrderStatus = (typeof ORDER_STATUSES)[number];
 
@@ -64,6 +100,17 @@ export type ShopOrder = {
   event_title: string | null;
   /** The customer's card as ordered, for printing (R2, shop-orders/<order id>/…). */
   card_image_key: string | null;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  shipping_fee: number;
+  paid_at: string | null;
+  whop_checkout_id: string | null;
+  whop_payment_id: string | null;
+  ship_name: string | null;
+  ship_phone: string | null;
+  ship_address: string | null;
+  ship_city: string | null;
+  ship_postal: string | null;
   created_at: string;
   updated_at: string;
 };

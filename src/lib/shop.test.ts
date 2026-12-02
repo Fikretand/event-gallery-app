@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   cardPlacement,
+  orderTotal,
+  readDelivery,
   edgeColor,
   gallerySlides,
   formatKm,
@@ -141,5 +143,26 @@ describe("edgeColor", () => {
 
   it("falls back to card paper when everything is transparent", () => {
     expect(edgeColor(new Uint8Array(4 * 4 * 4), 4, 4)).toBe("#f7f2ea");
+  });
+});
+
+describe("orderTotal", () => {
+  it("adds delivery to the pieces", () => {
+    expect(orderTotal({ unit_price: 8, quantity: 3, shipping_fee: 12 })).toBe(36);
+    expect(orderTotal({ unit_price: 1.5, quantity: 3 })).toBe(4.5);
+  });
+});
+
+describe("readDelivery", () => {
+  const ok = { name: "Amina Hodžić", phone: "061 123 456", address: "Ferhadija 12", city: "Sarajevo", postal: "71000" };
+  it("accepts a full address and tidies spaces", () => {
+    expect(readDelivery({ ...ok, name: "  Amina   Hodžić " }).value?.name).toBe("Amina Hodžić");
+    expect(readDelivery({ ...ok, postal: "" }).value?.postal).toBe("");
+  });
+  it("names the first missing field", () => {
+    expect(readDelivery({ ...ok, name: "" }).missing).toBe("name");
+    expect(readDelivery({ ...ok, phone: "06" }).missing).toBe("phone");
+    expect(readDelivery({ ...ok, address: "" }).missing).toBe("address");
+    expect(readDelivery({ ...ok, city: " " }).missing).toBe("city");
   });
 });

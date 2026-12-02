@@ -10,7 +10,24 @@ const mocks = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   updates: [] as { id: string; update: Record<string, unknown> }[],
   redeemed: [] as Record<string, unknown>[],
+  shopPaid: [] as { orderId: string; paymentId: string | null }[],
+  shopRefunded: [] as string[],
 }));
+
+vi.mock("@/lib/shop-payments", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/shop-payments")>();
+  return {
+    ...actual,
+    markShopOrderPaid: async (orderId: string, paymentId: string | null) => {
+      mocks.shopPaid.push({ orderId, paymentId });
+      return "paid";
+    },
+    markShopOrderRefunded: async (orderId: string) => {
+      mocks.shopRefunded.push(orderId);
+      return "refunded";
+    },
+  };
+});
 
 vi.mock("@/lib/leads", () => ({
   markLeadRedeemed: async (input: Record<string, unknown>) => {
@@ -106,6 +123,8 @@ describe("POST /api/billing/whop/webhook", () => {
     mocks.rows = [{ ...photographer }, { ...couple }];
     mocks.updates = [];
     mocks.redeemed = [];
+    mocks.shopPaid = [];
+    mocks.shopRefunded = [];
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -119,6 +138,34 @@ describe("POST /api/billing/whop/webhook", () => {
     expect(response.status).toBe(200);
     expect(mocks.updates[0]).toMatchObject({ id: "user-c", update: { subscription_status: "active" } });
     expect(mocks.redeemed).toEqual([{ code: "CONF-ABCD-2345", userId: "user-c", planId: "plan_one_offer", paymentId: "pay_1" }]);
+  });
+
+  describe("stand orders", () => {
+    const orderId = "3f2a9c1e-1111-4222-8333-944455556666";
+
+    it("marks the order paid and never touches the account", async () => {
+      const response = await deliver("payment.succeeded", payment({ metadata: { shopOrderId: orderId }, variant_id: "plan_inline" }));
+      expect(response.status).toBe(200);
+      expect(mocks.shopPaid).toEqual([{ orderId, paymentId: "pay_1" }]);
+      expect(mocks.updates).toHaveLength(0);
+    });
+
+    it("ignores the membership a stand payment creates", async () => {
+      const response = await deliver("membership.activated", { id: "mem_9", status: "active", metadata: { shopOrderId: orderId } });
+      expect(response.status).toBe(200);
+      expect(mocks.shopPaid).toHaveLength(0);
+      expect(mocks.updates).toHaveLength(0);
+    });
+
+    it("cancels the order on a full refund", async () => {
+      vi.stubGlobal("fetch", async () =>
+        new Response(JSON.stringify(payment({ id: "pay_7", substatus: "refunded", metadata: { shopOrderId: orderId } })), { status: 200 }),
+      );
+      const response = await deliver("refund.updated", { id: "rf_1", status: "succeeded", payment_id: "pay_7" });
+      expect(response.status).toBe(200);
+      expect(mocks.shopRefunded).toEqual([orderId]);
+      expect(mocks.updates).toHaveLength(0);
+    });
   });
 
   it("marks no code when the payment carries none", async () => {

@@ -187,6 +187,73 @@ export async function createWhopCheckout(opts: {
   return { id: checkout.id, url: checkout.purchase_url };
 }
 
+/** The Whop product stand orders are charged under; found by title, made once if missing. */
+const WHOP_SHOP_PRODUCT_TITLE = "Confetti – kartica na stalku";
+let whopShopProductId: Promise<string> | null = null;
+
+async function ensureWhopShopProduct(): Promise<string> {
+  if (!env.whopAccountId) throw new Error("WHOP_ACCOUNT_ID is not set.");
+  const accountId = env.whopAccountId;
+  const products = await whopRequest<{ data?: { id: string; title?: string }[] }>(
+    `/products?account_id=${encodeURIComponent(accountId)}&first=100`,
+  );
+  const found = products.data?.find((product) => product.title === WHOP_SHOP_PRODUCT_TITLE);
+  if (found) return found.id;
+  const created = await whopRequest<{ id?: string }>("/products", {
+    method: "POST",
+    body: {
+      account_id: accountId,
+      title: WHOP_SHOP_PRODUCT_TITLE,
+      description: "Vaša QR kartica odštampana i postavljena u stalak, s dostavom. Narudžba iz Confetti dashboarda.",
+      send_welcome_message: false,
+    },
+  });
+  if (!created.id) throw new Error("Whop did not return the stands product id.");
+  return created.id;
+}
+
+/**
+ * A Whop checkout for one stand order, for exactly its total (pieces plus
+ * delivery): an inline one-time hidden variant under the stands product. The
+ * order id rides in metadata; the webhook marks the order paid from it. No
+ * `userId` in the metadata, so the subscription code never treats it as a
+ * plan purchase.
+ */
+export async function createWhopShopCheckout(opts: {
+  orderId: string;
+  amountKm: number;
+  title: string;
+  redirectUrl: string;
+}): Promise<{ id: string; url: string }> {
+  if (!env.whopAccountId) throw new Error("WHOP_ACCOUNT_ID is not set.");
+  whopShopProductId ??= ensureWhopShopProduct().catch((error) => {
+    whopShopProductId = null;
+    throw error;
+  });
+  const productId = await whopShopProductId;
+  const checkout = await whopRequest<{ id?: string; purchase_url?: string | null }>("/checkout_configurations", {
+    method: "POST",
+    body: {
+      account_id: env.whopAccountId,
+      variant: {
+        account_id: env.whopAccountId,
+        product_id: productId,
+        billing_type: "one_time",
+        currency: "bam",
+        initial_price: opts.amountKm,
+        title: opts.title.slice(0, 80),
+        visibility: "hidden",
+        release_method: "buy_now",
+        override_tax_type: "inclusive",
+      },
+      metadata: { shopOrderId: opts.orderId },
+      redirect_url: opts.redirectUrl,
+    },
+  });
+  if (!checkout.id || !checkout.purchase_url) throw new Error("Checkout id or URL missing in Whop response.");
+  return { id: checkout.id, url: checkout.purchase_url };
+}
+
 /**
  * Verify a Whop webhook delivery (Standard Webhooks).
  *
