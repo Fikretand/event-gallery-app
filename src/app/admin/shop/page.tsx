@@ -194,9 +194,14 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
                     {order.event_title ? `, event: ${order.event_title}` : ""}
                   </p>
                   {cardUrls.get(order.id) ? (
-                    <a href={cardUrls.get(order.id)} className="btn btn-sm btn-secondary mt-2">
-                      Download card for printing
-                    </a>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <a href={`/api/admin/shop/orders/${order.id}/card-pdf`} className="btn btn-sm btn-primary">
+                        Card PDF for printing
+                      </a>
+                      <a href={cardUrls.get(order.id)} className="btn btn-sm btn-secondary">
+                        Card PNG
+                      </a>
+                    </div>
                   ) : null}
                 </div>
                 </div>

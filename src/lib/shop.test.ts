@@ -12,6 +12,7 @@ import {
   unitCost,
   unitMargin,
 } from "@/lib/shop-shared";
+import { parsePrintSizeCm } from "@/lib/shop-print";
 
 const id = "3f2a9c1e-1111-4222-8333-944455556666";
 
@@ -98,5 +99,20 @@ describe("isOrderCardKey", () => {
     expect(isOrderCardKey(`shop-orders/${id}/card.png`, id)).toBe(true);
     expect(isOrderCardKey(`shop-orders/${id}/card.png`, "other")).toBe(false);
     expect(isOrderCardKey(`shop/${id}/card.png`, id)).toBe(false);
+  });
+});
+
+describe("parsePrintSizeCm", () => {
+  it("reads sizes the way they are typed", () => {
+    expect(parsePrintSizeCm("10 × 15 cm")).toEqual({ width: 10, height: 15 });
+    expect(parsePrintSizeCm("15x10")).toEqual({ width: 10, height: 15 });
+    expect(parsePrintSizeCm("10,5 x 14.8 cm")).toEqual({ width: 10.5, height: 14.8 });
+    expect(parsePrintSizeCm("A6")).toEqual({ width: 10.5, height: 14.8 });
+  });
+
+  it("falls back for anything else", () => {
+    expect(parsePrintSizeCm("velika")).toBeNull();
+    expect(parsePrintSizeCm("1 x 1 cm")).toBeNull();
+    expect(parsePrintSizeCm(null)).toBeNull();
   });
 });

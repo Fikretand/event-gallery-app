@@ -270,7 +270,9 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   photo, set with sliders over a live preview; `cardPlacement` clamps it) and
   the printed card size. Cost per piece and profit are computed (`unitCost`,
   `unitMargin`, tested). Orders show the event and the customer's card
-  (thumbnail + "Download card for printing").
+  (thumbnail, **"Card PDF for printing"** at the product's print size via
+  `/api/admin/shop/orders/[id]/card-pdf` (admin only, `shop-print.ts`,
+  A4 when the size is not readable), and "Card PNG").
 - **Customers order on the event's QR card page** (`/dashboard/events/[slug]/qr`,
   section `#stalci` in `qr-card-overview.tsx`, data from `EventQr.tsx`), only
   when `canUseShop` (paid subscription or admin). Each product is drawn with
