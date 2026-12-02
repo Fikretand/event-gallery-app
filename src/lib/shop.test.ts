@@ -86,7 +86,9 @@ describe("isShopImageKey", () => {
 
 describe("formatKm", () => {
   it("uses a decimal comma", () => {
-    expect(formatKm(15.2)).toMatch(/^15,20\sKM$/);
+    expect(formatKm(15.2)).toBe("15,20 KM");
+    expect(formatKm(1234.5)).toBe("1.234,50 KM");
+    expect(formatKm(12)).toBe("12,00 KM");
   });
 });
 

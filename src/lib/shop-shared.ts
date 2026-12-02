@@ -231,7 +231,9 @@ export function marginPercent(product: Pick<ShopProduct, "total_paid" | "purchas
 
 /** "12,50 KM" — the way prices read in Bosnia. */
 export function formatKm(value: number) {
-  return `${roundMoney(Number(value)).toLocaleString("bs-BA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KM`;
+  // Written by hand: browsers without Bosnian locale data fell back to "12.00".
+  const [whole, cents] = roundMoney(Number(value)).toFixed(2).split(".");
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${cents} KM`;
 }
 
 /**

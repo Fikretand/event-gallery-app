@@ -326,6 +326,11 @@ function ProductDialog({
         e.preventDefault();
         onClose();
       }}
+      onClick={(e) => {
+        // A click on the dimmed area around the panel (the dialog element
+        // itself, not anything inside it) closes the product.
+        if (e.target === dialogRef.current) onClose();
+      }}
       aria-label={product.name}
       className="m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-card p-0 text-ink backdrop:bg-ink/50 md:m-auto md:h-auto md:max-h-[92dvh] md:w-[min(64rem,94vw)] md:rounded-[var(--radius-card)] md:border md:border-rule md:shadow-[var(--shadow-overlay)]"
     >
