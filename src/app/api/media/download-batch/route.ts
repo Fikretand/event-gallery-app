@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import { NextResponse } from "next/server";
 
 import { canViewGallery, getMediaById, recordDownload } from "@/lib/events";
+import { isMessageHiddenFromGallery } from "@/lib/video-messages";
 import { isEventObjectKey, reportForeignKey } from "@/lib/object-keys";
 import { getStoredObjectBuffer } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
     if (!isOwner) {
       const publicAccessChecks = await Promise.all(
         resolvedMedia.map((item) => {
-          if (item.hidden_at) {
+          if (item.hidden_at || isMessageHiddenFromGallery(item, item.event.event_settings)) {
             return false;
           }
 

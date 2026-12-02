@@ -4,6 +4,7 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   CARD_PRESETS,
+  VISIBLE_PRESETS,
   type CardPreset,
   type PresetObject,
 } from "@/lib/qr-card-editor/presets";
@@ -35,6 +36,12 @@ function boxOf(obj: PresetObject): { left: number; top: number; right: number; b
 const label = (preset: CardPreset, index: number) => `${preset.id}[${index}]`;
 
 describe("QR card presets", () => {
+  it("offers three or four templates, the default first", () => {
+    expect(VISIBLE_PRESETS.length).toBeGreaterThanOrEqual(3);
+    expect(VISIBLE_PRESETS.length).toBeLessThanOrEqual(4);
+    expect(VISIBLE_PRESETS[0].id).toBe(CARD_PRESETS[0].id);
+  });
+
   it("exposes a usable set of templates", () => {
     expect(CARD_PRESETS.length).toBeGreaterThanOrEqual(10);
   });

@@ -595,13 +595,15 @@ const directionAnniversary: CardPreset = {
 };
 
 // ── Direction I – Minimal, left-aligned editorial ──────────────────────────
-const M_BG = "#FBFAF8";
-const M_INK = "#1A1A1A";
-const M_BODY = "#6B6B6B";
+// Deep green on purpose: one of the four offered templates is dark, so the
+// choice is not four cream cards (owner, 2026-12-02).
+const M_BG = "#2F463C";
+const M_INK = "#F3EBDD";
+const M_BODY = "#CDBFA3";
 
 const directionMinimal: CardPreset = {
   id: "minimal-modern",
-  name: "Minimal – moderno",
+  name: "Minimal – tamno zeleno",
   background: M_BG,
   objects: [
     { kind: "text", left: 150, top: 200, width: 940, text: "{{title}}", fontFamily: SANS, fontWeight: 500, fontSize: 28, fill: M_INK, textAlign: "left", charSpacing: 420, template: true },
@@ -666,6 +668,20 @@ export const CARD_PRESETS: CardPreset[] = [
   directionMinimal,
   directionVintage,
 ];
+
+/**
+ * The templates people choose from, in this order (2026-12-02: the owner
+ * asked for 3-4 instead of ten). The others stay defined so a draft that
+ * started from one still opens; they are just not offered any more. The
+ * first one is the default card everywhere.
+ */
+export const VISIBLE_PRESET_IDS = ["wedding-classic", "wedding-arch", "wedding-botanical", "minimal-modern"] as const;
+
+export const VISIBLE_PRESETS: CardPreset[] = VISIBLE_PRESET_IDS.map((id) => {
+  const preset = CARD_PRESETS.find((p) => p.id === id);
+  if (!preset) throw new Error(`Unknown card template ${id}`);
+  return preset;
+});
 
 export const CANVAS_WIDTH = 1240;
 export const CANVAS_HEIGHT = 1754;

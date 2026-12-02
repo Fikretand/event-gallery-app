@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { CANVAS_BLACK, CANVAS_INK, CANVAS_PAPER, CANVAS_WHITE, GUIDE_COLOR, HANDLE_ACCENT, SWATCHES } from "@/lib/qr-card-editor/colors";
 import type { Dict } from "@/lib/i18n/index";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, CARD_PRESETS, type CardPreset } from "@/lib/qr-card-editor/presets";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, CARD_PRESETS, VISIBLE_PRESETS, type CardPreset } from "@/lib/qr-card-editor/presets";
+import { pickCard, type SavedCard } from "@/lib/qr-card-editor/saved-card";
+import { saveQrCardAction } from "@/lib/qr-card-actions";
 import { computeSnap, snapAngle, type Box, type Guide } from "@/lib/qr-card-editor/snap";
 import {
   buildPresetObject,
@@ -67,6 +69,8 @@ export interface QrCardEditorProps {
   strings: Strings;
   /** Open with this template instead of the saved draft (chosen on the QR page). */
   initialTemplateId?: string;
+  /** The card saved to the account ("Sačuvaj karticu"), if any. */
+  savedCard?: SavedCard | null;
 }
 
 /** A rectangle or circle with neither a visible fill nor a visible outline. */
@@ -90,6 +94,7 @@ export function QrCardEditor({
   backHref,
   strings: s,
   initialTemplateId,
+  savedCard,
 }: QrCardEditorProps) {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const fabricRef = useRef<import("fabric").Canvas | null>(null);
@@ -105,6 +110,7 @@ export function QrCardEditor({
   const [exportError, setExportError] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "too_big">("idle");
   const [hist, setHist] = useState({ canUndo: false, canRedo: false });
   const [tool, setTool] = useState<Tool | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -199,6 +205,7 @@ export function QrCardEditor({
       const canvas = fabricRef.current;
       if (!canvas) return;
       const saved = writeDraft(slug, { presetId: activePresetIdRef.current, canvas: canvas.toJSON() });
+      setSaveState((state) => (state === "saved" ? "idle" : state));
       // Only claim a draft exists when one really does. A failed save leaves
       // any previously stored draft intact, so never flip this back to false.
       if (saved) setHasDraft(true);
@@ -566,7 +573,7 @@ export function QrCardEditor({
 
       // A template chosen on the QR page wins; then a saved draft; then the first preset.
       const chosen = CARD_PRESETS.find((p) => p.id === initialTemplateId);
-      const draft = chosen ? null : readDraft(slug);
+      const draft = chosen ? null : pickCard(readDraft(slug), savedCard);
       if (chosen) {
         applyPresetId(chosen.id);
         await loadPreset(chosen);
@@ -646,7 +653,7 @@ export function QrCardEditor({
       setStatus("ready");
 
       // Template thumbnails, one at a time after the editor is usable.
-      for (const preset of CARD_PRESETS) {
+      for (const preset of VISIBLE_PRESETS) {
         if (cancelled) return;
         try {
           const url = await renderCardImage({ preset }, ctxRef.current, 0.16);
@@ -732,6 +739,22 @@ export function QrCardEditor({
     await loadPreset(preset);
     pushBaseline();
     scheduleSave();
+  }
+
+  /** "Sačuvaj karticu": keep this card on the account (and in this browser). */
+  async function saveCard() {
+    const canvas = fabricRef.current;
+    if (!canvas) return;
+    setSaveState("saving");
+    const card = { presetId: activePresetIdRef.current, canvas: canvas.toJSON() };
+    writeDraft(slug, card);
+    try {
+      const result = await saveQrCardAction(slug, JSON.stringify(card));
+      setSaveState(result.ok ? "saved" : result.error === "too_big" ? "too_big" : "error");
+      if (result.ok) setHasDraft(true);
+    } catch {
+      setSaveState("error");
+    }
   }
 
   async function resetToTemplate() {
@@ -959,7 +982,7 @@ export function QrCardEditor({
   const templatesBody = (compact: boolean) => (
     <div>
       <div className={compact ? "flex gap-2 overflow-x-auto pb-1" : "grid grid-cols-2 gap-2"}>
-        {CARD_PRESETS.map((p) => (
+        {VISIBLE_PRESETS.map((p) => (
           <button
             key={p.id}
             type="button"
@@ -1292,6 +1315,14 @@ export function QrCardEditor({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => void saveCard()}
+            disabled={status !== "ready" || saveState === "saving"}
+            className="rounded-full border border-white/25 bg-white px-4 py-2 text-sm font-semibold text-night transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {saveState === "saving" ? s.saving : saveState === "saved" ? `${s.saved} ✓` : s.saveCard}
+          </button>
           <button type="button" onClick={() => void undo()} disabled={!hist.canUndo} title={s.undo} aria-label={s.undo} className={headerButton}>
             ↶
           </button>
@@ -1321,6 +1352,12 @@ export function QrCardEditor({
           </div>
         </div>
       </header>
+
+      {saveState === "error" || saveState === "too_big" ? (
+        <p role="alert" className="shrink-0 bg-red-500/15 px-4 py-2 text-center text-sm text-red-200">
+          {saveState === "too_big" ? s.saveTooBig : s.saveFailed}
+        </p>
+      ) : null}
 
       {exportError ? (
         <p role="alert" className="shrink-0 bg-red-500/15 px-4 py-2 text-center text-sm text-red-200">

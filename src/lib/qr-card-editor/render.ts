@@ -53,7 +53,7 @@ export function loadBrandFonts(): Promise<void> {
 // every keystroke once a big image is on the canvas.
 const DRAFT_MAX_BYTES = 3_000_000;
 
-export type DraftShape = { presetId: string; canvas: unknown };
+export type DraftShape = { presetId: string; canvas: unknown; savedAt?: number };
 
 function draftKey(slug: string) {
   return `confetti-qr-draft-${slug}`;
@@ -73,7 +73,7 @@ export function readDraft(slug: string): DraftShape | null {
 /** Returns whether the draft actually reached storage. */
 export function writeDraft(slug: string, draft: DraftShape): boolean {
   try {
-    const payload = JSON.stringify(draft);
+    const payload = JSON.stringify({ ...draft, savedAt: draft.savedAt ?? Date.now() });
     // Oversized canvases (a big uploaded image) would throw on every save.
     if (payload.length > DRAFT_MAX_BYTES) return false;
     window.localStorage.setItem(draftKey(slug), payload);

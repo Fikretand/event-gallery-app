@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { MEDIA_REPORT_RATE_LIMIT } from "@/lib/constants";
 import { canViewGallery, getMediaById, incrementRateLimitCount } from "@/lib/events";
+import { isMessageHiddenFromGallery } from "@/lib/video-messages";
 import { clearMediaReports, parseReportReason, recordMediaReport } from "@/lib/media-reports";
 import { isRateLimited } from "@/lib/rate-limit";
 import { hashIp } from "@/lib/security";
@@ -38,7 +39,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const media = await getMediaById(id);
     // Same 404 for "no such file" and "not shown in this gallery".
-    if (!media || media.hidden_at || media.deleted_at || media.event.status === "archived") {
+    if (
+      !media ||
+      media.hidden_at ||
+      media.deleted_at ||
+      media.event.status === "archived" ||
+      isMessageHiddenFromGallery(media, media.event.event_settings)
+    ) {
       return NextResponse.json({ error: "Media not found." }, { status: 404 });
     }
     if (!(await canViewGallery({ ...media.event, event_settings: media.event.event_settings }))) {

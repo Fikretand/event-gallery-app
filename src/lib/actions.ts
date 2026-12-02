@@ -642,6 +642,7 @@ export async function updateEventAction(
       allowGuestUpload: formData.get("allowGuestUpload") === "on",
       allowGuestVideo: formData.get("allowGuestVideo") === "on",
       allowVideoMessages: formData.get("allowVideoMessages") === "on",
+      showVideoMessagesInGallery: formData.get("showVideoMessagesInGallery") === "on",
       requireUploadApproval: formData.get("requireUploadApproval") === "on",
       requirePinForUpload: formData.get("requirePinForUpload") === "on",
       requirePinForGallery: formData.get("requirePinForGallery") === "on",

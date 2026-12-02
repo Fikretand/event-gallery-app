@@ -39,6 +39,23 @@ export function settingsForPurpose(settings: EventSettingsRecord | null | undefi
   };
 }
 
+/**
+ * Whether approved video messages appear in the public (final) gallery. Off
+ * unless the owner opts in: by default messages are for the hosts only, seen in
+ * the dashboard's "Video poruke" section.
+ */
+export function showsVideoMessagesInGallery(settings: EventSettingsRecord | null | undefined) {
+  return settings?.show_video_messages_in_gallery === true;
+}
+
+/** True for a guest video message that the public gallery must not show. */
+export function isMessageHiddenFromGallery(
+  media: { purpose?: MediaPurpose | null },
+  settings: EventSettingsRecord | null | undefined,
+) {
+  return media.purpose === "message" && !showsVideoMessagesInGallery(settings);
+}
+
 export function videoMessagesEnabled(settings: EventSettingsRecord | null | undefined) {
   return Boolean(settings?.allow_guest_upload) && settings?.allow_video_messages !== false;
 }

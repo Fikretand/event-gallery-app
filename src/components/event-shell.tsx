@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { EventNav } from "@/components/event-nav";
 import { getEventAnalyticsCached, getOwnerEventContext } from "@/lib/event-context";
-import { eventLinks } from "@/lib/events";
+import { getUserProfile } from "@/lib/auth";
+import { countVideoMessages, eventLinks } from "@/lib/events";
+import { canUseShop } from "@/lib/shop";
 import { getDictionary, localePrefix, type Locale } from "@/lib/i18n/index";
 
 /**
@@ -27,8 +29,12 @@ export async function EventShell({
   const d = getDictionary(locale).dashboard;
   const l = d.event.layout;
   const prefix = localePrefix(locale);
-  const { event, isCouple } = await getOwnerEventContext(slug);
-  const analytics = await getEventAnalyticsCached(event.id);
+  const { event, isCouple, user, supabase } = await getOwnerEventContext(slug);
+  const [analytics, messageCount, profile] = await Promise.all([
+    getEventAnalyticsCached(event.id),
+    countVideoMessages(event.id),
+    getUserProfile(supabase, user.id),
+  ]);
 
   return (
     <main className="pb-16">
@@ -45,10 +51,14 @@ export async function EventShell({
           base={`${prefix}/dashboard/events/${event.slug}`}
           galleryUrl={eventLinks(event.slug).galleryUrl}
           galleryCount={analytics.mediaCount}
+          messageCount={messageCount}
+          showStands={canUseShop(profile)}
           strings={{
             menuLabel: l.menuLabel,
             navOverview: l.navOverview,
             navGallery: l.navGallery,
+            navMessages: l.navMessages,
+            navStands: l.navStands,
             navQrCard: l.navQrCard,
             navSettings: l.navSettings,
             navPreview: l.navPreview,

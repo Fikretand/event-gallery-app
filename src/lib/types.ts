@@ -50,6 +50,9 @@ export type EventRecord = {
   created_at: string;
   /** Owner's own wording for guest-facing pages; see src/lib/custom-copy.ts. */
   custom_copy?: Record<string, string> | null;
+  /** The QR card saved with "Sačuvaj karticu" (migration round8d_saved_qr_card.sql). */
+  qr_card?: unknown;
+  qr_card_saved_at?: string | null;
   event_settings?: EventSettingsRecord | null;
 };
 
@@ -62,6 +65,8 @@ export type EventSettingsRecord = {
   max_guest_upload_mb: number;
   /** Guests may record a video message (added in round3_additive.sql). */
   allow_video_messages?: boolean;
+  /** Owner's switch: approved video messages also appear in the public gallery (default off). */
+  show_video_messages_in_gallery?: boolean;
   /**
    * Guest photos and videos wait hidden for the owner's approval. Off by
    * default since 2026-11-07 (they show at once, also on the venue TV); video

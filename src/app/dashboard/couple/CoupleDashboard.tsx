@@ -25,6 +25,7 @@ import { retentionSchedule } from "@/lib/retention";
 import type { TrialState } from "@/lib/types";
 import { absoluteUrl, cn, formatDate } from "@/lib/utils";
 import { PartnerOffers } from "@/components/partner-offers";
+import { ShopSection } from "@/components/shop-section";
 
 export async function CoupleDashboard({
   locale,
@@ -178,6 +179,12 @@ export async function CoupleDashboard({
               {d.fullManageBtn}
             </Link>
           </section>
+          <ShopSection
+            profile={profile}
+            locale={locale}
+            qrHref={`${localePrefix(locale)}/dashboard/events/${event.slug}/qr`}
+            className="mt-[var(--space-xl)]"
+          />
           <PartnerOffers placement="couple_dashboard" locale={locale} className="mt-[var(--space-xl)] max-w-xl" />
         </section>
       </main>

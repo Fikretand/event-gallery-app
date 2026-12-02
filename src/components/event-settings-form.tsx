@@ -119,10 +119,19 @@ export function EventSettingsForm({
           <input
             type="checkbox"
             name="allowVideoMessages"
-            defaultChecked={event.event_settings?.allow_video_messages ?? true}
+            defaultChecked={event.event_settings?.allow_video_messages ?? false}
             className="size-4"
           />
           {s.allowVideoMessages}
+        </label>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            name="showVideoMessagesInGallery"
+            defaultChecked={event.event_settings?.show_video_messages_in_gallery ?? false}
+            className="size-4"
+          />
+          {s.showVideoMessagesInGallery}
         </label>
         <label className="check-row md:col-span-2">
           <input

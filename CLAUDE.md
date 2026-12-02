@@ -220,8 +220,16 @@ These are loaded server-side by Resvg for the poster API, and client-side via
 - Messages arrive hidden like every guest upload. Approved ones get their own
   "Video poruke" block in the public gallery (not in the photo grid, tabs or
   ZIP); the owner has a "Poruke" filter; the live view skips them (silent).
-- Setting `event_settings.allow_video_messages` (default on); card title/body
+- Setting `event_settings.allow_video_messages`, **off by default since
+  2026-11-30** (DB default and `createEvent` both write false); card title/body
   and the gallery heading are in `COPY_FIELDS`.
+- **Private by default (2026-11-30):** `show_video_messages_in_gallery`
+  (default off) decides whether approved messages reach the public gallery.
+  While off, `isMessageHiddenFromGallery` keeps them out of the gallery page,
+  `/api/events/[slug]/media`, single and ZIP download, and reports. The owner
+  watches them in the event's own **"Video poruke" tab**
+  (`(shell)/messages/EventMessages.tsx`, count badge in `EventNav`).
+  Migration `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30).
 
 ### Admin support and partner offers (2026-11-07)
 - **`/admin/support`** (`src/lib/support.ts`, `support-actions.ts`): search
@@ -250,6 +258,84 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   stored https link of a live offer, otherwise home. Table `partner_offers` is
   service role only (migration `round4_partners_and_approval.sql`, applied
   2026-11-07).
+
+### Shop: the customer's QR card, printed, in a stand (2026-11-30)
+- **Not a separate catalogue:** it sells holders and stands **with the
+  customer's own QR card from the editor in them**. The owner's words: "ne
+  prodajemo nešto skroz deseto, nego spajamo sa ovim što već imamo".
+- **`/admin/shop`** (`src/lib/shop*.ts`, `shop-actions.ts`): products the
+  owner buys in bulk (e.g. Temu): picture (WebP 900 px in R2 under
+  `shop/<id>/`), pieces bought, total paid, pieces in stock, sale price per
+  piece, **where the card sits on the photo** (`card_x/y/w`, % of the square
+  photo, set with sliders over a live preview; `cardPlacement` clamps it) and
+  the printed card size. Cost per piece and profit are computed (`unitCost`,
+  `unitMargin`, tested). Orders show the event and the customer's card
+  (thumbnail, **"Card PDF for printing"** at the product's print size via
+  `/api/admin/shop/orders/[id]/card-pdf` (admin only, `shop-print.ts`,
+  A4 when the size is not readable), and "Card PNG").
+- **Customers order on the event's stands page** (`/dashboard/events/[slug]/qr/stalci`,
+  `card-stands.tsx`, data from `EventStands.tsx` + `src/lib/card-shop.ts`), only
+  when `canUseShop` (paid subscription or admin). Each product is drawn with
+  the card the browser renders there (this device's draft, else the first
+  template) laid over the photo. Ordering renders the card at 1240 px
+  (`renderCardImage` ×1) and sends it with the order; `placeShopOrderAction`
+  checks plan, event ownership (slug + owner), stock, re-encodes the PNG with
+  sharp and stores it at `shop-orders/<order id>/kartica.png`
+  (`isOrderCardKey`). **Nothing is charged online**; the owner arranges payment
+  and delivery by email. Card drafts live in localStorage, so the order is
+  the only server copy of the card.
+- **Dashboards** (`ShopSection`) only point there: a card with up to three
+  product photos and "Pogledaj sa mojom karticom" (couple: their event;
+  photographer: the one active event, else "Otvorite događaj, pa QR
+  kartica"), plus the customer's orders. Admins see why it is empty.
+- **Orders** move New → Confirmed → Delivered / Cancelled in /admin/shop
+  ("Mark done" = Delivered). Open orders are listed first, finished and
+  cancelled ones folded below. Edit changes pieces, price per piece and note
+  (`updateShopOrderAction`; held pieces follow the change); Delete removes the
+  order and its card file and gives held pieces back (`deleteShopOrderAction`).
+  Confirming or delivering takes the pieces out of stock, cancelling puts them
+  back (`stockChangeForStatus`, tested; `stock_reserved` on the order).
+- **Photos per product (2026-12-02, round8c):** the main photo is a
+  straight-on shot the customer's card is drawn on; `card_h` gives the card's
+  real height (AI-generated cards are not exactly A-format; the customer's
+  card is `object-contain` inside that box and the rest of the box takes
+  the card's own edge colour (`edgeColor`, tested), on screen and in the print
+  PDF, so a dark card never gets paper strips; the photo's own light is
+  multiplied over the card at 80 % so it reads as photographed); `front_image_key` is a transparent layer (ring, clip, wooden base)
+  drawn over the card; `extra_image_keys` are more photos. Customers see
+  `gallerySlides`: extra #1, the card photo, then the rest. The five Temu
+  products have "Vaš dizajn ovdje" / card photo / sizes (sizes only from
+  Temu's own listings, the owner's rule), made from Google Flow (Nano
+  Banana) shots; sources and finished files are in the owner's
+  `Desktop/Temu narudzba` folder. Admin form: card height slider, front layer
+  upload, extra photos add/remove; uploads are WebP ≤ 1024 px with alpha.
+- **Stands page layout (2026-12-02):** each stand is a tile (photo with the
+  card, name, price, stock) with **"Pogledaj proizvod"** and **"Naruči"**;
+  both open the product in a large dialog (full screen on a phone: gallery
+  with thumbnails, description, print size); "Naruči" opens it with the
+  order form already unfolded.
+- **Delivery and payment (2026-12-02, round8e):** the order form asks for
+  pieces, then delivery (name, phone, address, city, optional postal;
+  filled from the profile, `readDelivery`, tested), payment, and a note last. **Delivery
+  is 12 KM either way** (`SHIPPING_FEE_KM`, `orderTotal`, tested; owner's
+  call). Cash on delivery (`cod`): the order arrives as New. Card (`whop`):
+  the order is stored as "awaiting payment", then `createWhopShopCheckout`
+  (billing.ts) opens a Whop checkout for exactly the order total, an inline
+  one-time hidden variant under the product "Confetti – kartica na stalku"
+  (found by title or created on first use, `ensureWhopShopProduct`), with
+  `metadata.shopOrderId` and no `userId`. The Whop webhook handles any event
+  carrying `shopOrderId` before the account code (`shop-payments.ts`):
+  `payment.succeeded` marks it paid + confirmed and takes stock, a full
+  refund cancels it and gives stock back, everything else is ignored, and
+  the account's subscription is never touched (route tests). Unpaid card
+  orders are hidden from the customer's lists; admin sees them as "Card:
+  awaiting payment". **All WHOP_* env vars are production-only in Vercel**,
+  so card payment works only on www.confetti.ba, not on previews.
+- Tables `shop_products`, `shop_orders`: service role only. Migrations
+  `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
+  `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02) and
+  `round8c_shop_gallery.sql` (extra photos, card height, front layer; applied 2026-12-02).
+  No email on a new order yet.
 
 ### Lead offer: emails for a discount code (2026-11-17)
 - **`/[locale]/popust`** is where the Instagram/TikTok ads land: an email, a
@@ -385,8 +471,20 @@ Every page exists in both `/dashboard/...` (English default) and
   rotate, font picker, bold/italic, colour picker, font-size slider, layer
   reorder, delete, +text, +image, +shapes (rect/circle/line). Undo/redo,
   centre-snap guides, localStorage draft autosave + reset, and a mobile
-  layout (bottom sheets). **10 templates** across event types — see
-  `src/lib/qr-card-editor/presets.ts`, geometry-guarded by `presets.test.ts`.
+  layout (bottom sheets). **10 templates** are defined (geometry-guarded by
+  `presets.test.ts`), but since 2026-12-02 only **4 are offered**
+  (`VISIBLE_PRESET_IDS` in `src/lib/qr-card-editor/presets.ts`: classic,
+  arch, botanical, minimal; owner's call). Hidden ones stay so old drafts open.
+  "Minimal" is deep green on purpose, so the four are not all cream.
+  The event's QR card page reads: card (with a "Pogledaj karticu na stalku"
+  button for shop accounts), templates, plain QR. Choosing a template over an
+  edited card asks in an in-page `ConfirmDialog`, not `window.confirm`.
+- **Saved card (2026-12-02, round8d):** the editor's **"Sačuvaj karticu"**
+  stores the card on `events.qr_card` / `qr_card_saved_at`
+  (`saveQrCardAction`, owner-only, service role, ≤ 4 MB) besides this
+  browser's autosaved draft (now stamped `savedAt`). Every reader (editor,
+  QR page, stands page, orders) takes the newer of the two (`pickCard`,
+  tested; `useEventCard` on the client), so a card opens on any device.
   Export at A4 300 DPI PNG or PDF.
 
 ### Payments — Whop (preferred) + Payhip (fallback)
