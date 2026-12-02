@@ -12,6 +12,7 @@ import {
   ORDER_STATUSES,
   canUseShop,
   cardPlacement,
+  isOrderCardKey,
   getProduct,
   isShopImageKey,
   parseMoney,
@@ -306,6 +307,72 @@ export async function setShopOrderStatusAction(orderId: string, status: ShopOrde
     .update({ status, stock_reserved: order.product_id ? reserved : false, updated_at: new Date().toISOString() })
     .eq("id", orderId);
   if (error) throw new Error(error.message);
+  revalidateShop();
+}
+
+/** Move an order's pieces in or out of stock; refuses to go below zero. */
+async function moveStock(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, productId: string, delta: number) {
+  if (delta === 0) return;
+  const product = await getProduct(productId);
+  if (!product) return; // product deleted: nothing to give back or take
+  const next = product.stock_quantity + delta;
+  if (next < 0) throw new Error(`Only ${product.stock_quantity} in stock.`);
+  const { data: moved, error } = await admin
+    .from("shop_products")
+    .update({ stock_quantity: next, updated_at: new Date().toISOString() })
+    .eq("id", productId)
+    .eq("stock_quantity", product.stock_quantity)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!moved?.length) throw new Error("The stock changed meanwhile. Reload and try again.");
+}
+
+/**
+ * Change an order's pieces, price per piece or note. When the order already
+ * holds stock (confirmed or delivered), the difference in pieces moves too.
+ */
+export async function updateShopOrderAction(
+  orderId: string,
+  input: { quantity: string; unitPrice: string; note: string },
+): Promise<{ error?: string }> {
+  const { admin } = await requireAdmin();
+  const { data: row } = await admin.from("shop_orders").select("*").eq("id", orderId).maybeSingle();
+  if (!row) return { error: "Order not found." };
+  const order = row as ShopOrder;
+
+  const quantity = parseQuantity(input.quantity);
+  if (!quantity || quantity < 1 || quantity > MAX_ORDER_QUANTITY) return { error: "Pieces must be a whole number from 1." };
+  const unitPrice = parseMoney(input.unitPrice);
+  if (unitPrice === null) return { error: "Price per piece must be an amount, e.g. 8,00." };
+  const note = input.note.trim().slice(0, 600) || null;
+
+  try {
+    if (order.stock_reserved && order.product_id && quantity !== order.quantity) {
+      await moveStock(admin, order.product_id, order.quantity - quantity);
+    }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Stock could not be changed." };
+  }
+
+  const { error } = await admin
+    .from("shop_orders")
+    .update({ quantity, unit_price: unitPrice, note, updated_at: new Date().toISOString() })
+    .eq("id", orderId);
+  if (error) return { error: error.message };
+  revalidateShop();
+  return {};
+}
+
+/** Delete an order for good: pieces it held go back to stock, its card file is removed. */
+export async function deleteShopOrderAction(orderId: string) {
+  const { admin } = await requireAdmin();
+  const { data: row } = await admin.from("shop_orders").select("*").eq("id", orderId).maybeSingle();
+  if (!row) return;
+  const order = row as ShopOrder;
+  if (order.stock_reserved && order.product_id) await moveStock(admin, order.product_id, order.quantity);
+  const { error } = await admin.from("shop_orders").delete().eq("id", orderId);
+  if (error) throw new Error(error.message);
+  if (isOrderCardKey(order.card_image_key, order.id)) await deleteStoredObject(order.card_image_key).catch(() => {});
   revalidateShop();
 }
 

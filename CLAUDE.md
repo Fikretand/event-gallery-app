@@ -288,7 +288,11 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   product photos and "Pogledaj sa mojom karticom" (couple: their event;
   photographer: the one active event, else "Otvorite događaj, pa QR
   kartica"), plus the customer's orders. Admins see why it is empty.
-- **Orders** move New → Confirmed → Delivered / Cancelled in /admin/shop.
+- **Orders** move New → Confirmed → Delivered / Cancelled in /admin/shop
+  ("Mark done" = Delivered). Open orders are listed first, finished and
+  cancelled ones folded below. Edit changes pieces, price per piece and note
+  (`updateShopOrderAction`; held pieces follow the change); Delete removes the
+  order and its card file and gives held pieces back (`deleteShopOrderAction`).
   Confirming or delivering takes the pieces out of stock, cancelling puts them
   back (`stockChangeForStatus`, tested; `stock_reserved` on the order).
 - **Photos per product (2026-12-02, round8c):** the main photo is a

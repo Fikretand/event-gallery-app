@@ -14,7 +14,7 @@ import {
   withImageUrls,
 } from "@/lib/shop";
 
-import { OrderStatusSelect, ProductRowActions } from "./shop-row-actions";
+import { OrderControls, ProductRowActions } from "./shop-row-actions";
 
 function day(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Sarajevo" });
@@ -37,6 +37,65 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
   const openOrders = orders.filter((o) => o.status === "new").length;
   const sold = roundMoney(
     orders.filter((o) => o.status === "confirmed" || o.status === "delivered").reduce((sum, o) => sum + o.unit_price * o.quantity, 0),
+  );
+
+  const openList = orders.filter((o) => o.status === "new" || o.status === "confirmed");
+  const doneList = orders.filter((o) => o.status === "delivered" || o.status === "cancelled");
+  const renderOrder = (order: (typeof orders)[number]) => (
+              <li key={order.id} className="flex flex-col gap-3 border-b border-rule py-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 gap-4">
+                {cardUrls.get(order.id) ? (
+                  <a href={cardUrls.get(order.id)} target="_blank" rel="noopener noreferrer" className="shrink-0" title="Open the card to print">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={cardUrls.get(order.id)} alt="Customer's card" className="aspect-[1240/1754] w-20 rounded-[var(--radius-inner)] border border-rule object-cover" />
+                  </a>
+                ) : null}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-ink">
+                      <span className="num">{order.quantity}</span> × {order.product_name}
+                    </p>
+                    <span className={`chip ${order.status === "new" ? "chip-warning" : order.status === "cancelled" ? "" : "chip-moss"}`}>
+                      {ORDER_STATUS_LABELS[order.status]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-ink-2">
+                    <span className="num">{formatKm(order.unit_price * order.quantity)}</span> ({formatKm(order.unit_price)} each).{" "}
+                    {order.customer_email ? (
+                      <a href={`mailto:${order.customer_email}`} className="underline">
+                        {order.customer_email}
+                      </a>
+                    ) : (
+                      "Account deleted"
+                    )}
+                    {order.user_id ? (
+                      <>
+                        {" "}
+                        <Link href={`/admin/users/${order.user_id}`} className="underline">
+                          Account
+                        </Link>
+                      </>
+                    ) : null}
+                  </p>
+                  {order.note ? <p className="mt-1 max-w-2xl whitespace-pre-line text-ink">&ldquo;{order.note}&rdquo;</p> : null}
+                  <p className="meta mt-1">
+                    {day(order.created_at)}
+                    {order.event_title ? `, event: ${order.event_title}` : ""}
+                  </p>
+                  {cardUrls.get(order.id) ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <a href={`/api/admin/shop/orders/${order.id}/card-pdf`} className="btn btn-sm btn-primary">
+                        Card PDF for printing
+                      </a>
+                      <a href={cardUrls.get(order.id)} className="btn btn-sm btn-secondary">
+                        Card PNG
+                      </a>
+                    </div>
+                  ) : null}
+                </div>
+                </div>
+                <OrderControls order={{ id: order.id, status: order.status, quantity: order.quantity, unit_price: order.unit_price, note: order.note }} />
+              </li>
   );
 
   return (
@@ -147,68 +206,27 @@ export default async function AdminShopPage({ searchParams }: { searchParams: Pr
       </section>
 
       <section className="space-y-3">
-        <h2 className="app-section-title text-ink">Orders</h2>
+        <h2 className="app-section-title text-ink">
+          Orders <span className="num text-base font-normal text-muted">{openList.length} open</span>
+        </h2>
         {orders.length === 0 ? (
           <p className="well px-6 py-10 text-ink-2">No orders yet.</p>
         ) : (
-          <ul className="border-t border-rule">
-            {orders.map((order) => (
-              <li key={order.id} className="flex flex-col gap-3 border-b border-rule py-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="flex min-w-0 gap-4">
-                {cardUrls.get(order.id) ? (
-                  <a href={cardUrls.get(order.id)} target="_blank" rel="noopener noreferrer" className="shrink-0" title="Open the card to print">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={cardUrls.get(order.id)} alt="Customer's card" className="aspect-[1240/1754] w-20 rounded-[var(--radius-inner)] border border-rule object-cover" />
-                  </a>
-                ) : null}
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold text-ink">
-                      <span className="num">{order.quantity}</span> × {order.product_name}
-                    </p>
-                    <span className={`chip ${order.status === "new" ? "chip-warning" : order.status === "cancelled" ? "" : "chip-moss"}`}>
-                      {ORDER_STATUS_LABELS[order.status]}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-ink-2">
-                    <span className="num">{formatKm(order.unit_price * order.quantity)}</span> ({formatKm(order.unit_price)} each).{" "}
-                    {order.customer_email ? (
-                      <a href={`mailto:${order.customer_email}`} className="underline">
-                        {order.customer_email}
-                      </a>
-                    ) : (
-                      "Account deleted"
-                    )}
-                    {order.user_id ? (
-                      <>
-                        {" "}
-                        <Link href={`/admin/users/${order.user_id}`} className="underline">
-                          Account
-                        </Link>
-                      </>
-                    ) : null}
-                  </p>
-                  {order.note ? <p className="mt-1 max-w-2xl whitespace-pre-line text-ink">&ldquo;{order.note}&rdquo;</p> : null}
-                  <p className="meta mt-1">
-                    {day(order.created_at)}
-                    {order.event_title ? `, event: ${order.event_title}` : ""}
-                  </p>
-                  {cardUrls.get(order.id) ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <a href={`/api/admin/shop/orders/${order.id}/card-pdf`} className="btn btn-sm btn-primary">
-                        Card PDF for printing
-                      </a>
-                      <a href={cardUrls.get(order.id)} className="btn btn-sm btn-secondary">
-                        Card PNG
-                      </a>
-                    </div>
-                  ) : null}
-                </div>
-                </div>
-                <OrderStatusSelect orderId={order.id} status={order.status} />
-              </li>
-            ))}
-          </ul>
+          <>
+            {openList.length === 0 ? (
+              <p className="well px-6 py-6 text-ink-2">Nothing open. Finished orders are below.</p>
+            ) : (
+              <ul className="border-t border-rule">{openList.map(renderOrder)}</ul>
+            )}
+            {doneList.length > 0 ? (
+              <details className="group">
+                <summary className="btn btn-sm btn-quiet cursor-pointer list-none">
+                  Finished and cancelled ({doneList.length})
+                </summary>
+                <ul className="mt-2 border-t border-rule opacity-80">{doneList.map(renderOrder)}</ul>
+              </details>
+            ) : null}
+          </>
         )}
       </section>
     </div>
