@@ -241,7 +241,8 @@ export async function createWhopShopCheckout(opts: {
         billing_type: "one_time",
         currency: "bam",
         initial_price: opts.amountKm,
-        title: opts.title.slice(0, 80),
+        // Whop refuses a plan title over 30 characters.
+        title: opts.title.slice(0, 30),
         visibility: "hidden",
         release_method: "buy_now",
         override_tax_type: "inclusive",

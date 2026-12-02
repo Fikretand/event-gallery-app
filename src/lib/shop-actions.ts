@@ -501,7 +501,7 @@ export async function placeShopOrderAction(productId: string, slug: string, form
     const checkout = await createWhopShopCheckout({
       orderId,
       amountKm: orderTotal({ unit_price: product.sale_price, quantity, shipping_fee: SHIPPING_FEE_KM }),
-      title: `${quantity} × ${product.name}`,
+      title: `Stalak s karticom (${quantity} kom)`,
       redirectUrl: absoluteUrl(`/bs/dashboard/events/${encodeURIComponent(slug)}/qr/stalci?paid=1`),
     });
     await admin.from("shop_orders").update({ whop_checkout_id: checkout.id }).eq("id", orderId);
