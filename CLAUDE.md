@@ -274,8 +274,9 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   `/api/admin/shop/orders/[id]/card-pdf` (admin only, `shop-print.ts`,
   A4 when the size is not readable), and "Card PNG").
 - **Customers order on the event's stands page** (`/dashboard/events/[slug]/qr/stalci`,
-  `card-stands.tsx`, data from `EventStands.tsx` + `src/lib/card-shop.ts`), only
-  when `canUseShop` (paid subscription or admin). Each product is drawn with
+  `card-stands.tsx`, data from `EventStands.tsx` + `src/lib/card-shop.ts`), for
+  **every signed-in account**, trial included (`canUseShop`; paid plans and
+  admins only until 2026-12-06, when the owner opened it). Each product is drawn with
   the card the browser renders there (this device's draft, else the first
   template) laid over the photo. Ordering renders the card at 1240 px
   (`renderCardImage` ×1) and sends it with the order; `placeShopOrderAction`
@@ -331,6 +332,12 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   orders are hidden from the customer's lists; admin sees them as "Card:
   awaiting payment". **All WHOP_* env vars are production-only in Vercel**,
   so card payment works only on www.confetti.ba, not on previews.
+- **Landing section (2026-12-06):** "Vaša QR kartica, odštampana i na
+  stolu" between "Dva načina" and pricing: five stand photos with the sample
+  card (`public/landing/stalci/*.webp`, from the owner's
+  `2-primjer-sa-karticom.jpg`), three steps, **no prices and no ordering**
+  (owner's call); ordering is in the dashboard after signup. Copy in
+  `landing.stands`.
 - Tables `shop_products`, `shop_orders`: service role only. Migrations
   `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
   `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02) and
@@ -384,8 +391,12 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   on Plaćanje; a photographer or paid account, a new account with another
   address and the code typed in. `/popust/iskoristi` follows the same split
   (billing if signed in, `/login?offer=1&email=` for an account,
-  `/signup?intent=couple&offer=1&email=` for none); login and signup go on to
-  `/dashboard/billing` while the cookie holds a code. `currentOffer()`
+  `/signup?intent=couple&offer=1&email=` for none); login goes on to
+  `/dashboard/billing` while the cookie holds a code. Signup goes there only
+  when it came through that link (the form posts `offer=1`) and the cookie
+  holds a code; every other new account lands on
+  `/{locale}/dashboard/events/new` (2026-12-06: a 31-day cookie from an earlier
+  visit was sending ordinary homepage signups to billing). `currentOffer()`
   (`offer-current.ts`) is the one place the billing page, the checkout and
   the couple dashboard's "Čeka vas popust" notice get the discount: the
   cookie's code, else the live code made for the account's own email.
