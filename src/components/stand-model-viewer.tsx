@@ -49,6 +49,14 @@ export function StandModelViewer({ model, label, hint }: { model: StandModel; la
       const key = new THREE.DirectionalLight(0xfff4e6, 0.9);
       key.position.set(-1, 2, 2);
       scene.add(key);
+      // The card is printed on both sides: light the back as much as the
+      // front, or it turns grey when the stand is turned round. The room
+      // environment is brighter on one side, so matte materials (paper,
+      // wood) take little of it and get an even all-round light instead.
+      const back = new THREE.DirectionalLight(0xfff4e6, 0.9);
+      back.position.set(1, 2, -2);
+      scene.add(back);
+      scene.add(new THREE.HemisphereLight(0xfffaf2, 0xd8d2c8, 1.4));
 
       const camera = new THREE.PerspectiveCamera(30, 1, 0.005, 20);
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -93,6 +101,7 @@ export function StandModelViewer({ model, label, hint }: { model: StandModel; la
             const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
             for (const material of materials) {
               const glass = material as import("three").MeshPhysicalMaterial;
+              if (!(glass.transmission > 0) && glass.metalness < 0.5) glass.envMapIntensity = 0.25;
               if (glass.transmission > 0) {
                 glass.transmission = 0;
                 glass.transparent = true;
