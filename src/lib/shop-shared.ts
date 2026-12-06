@@ -43,6 +43,19 @@ export function gallerySlides<T>(main: T | null, extras: T[]): { slides: T[]; ca
   return { slides: [extras[0], main, ...extras.slice(1)], cardSlide: 1 };
 }
 
+/**
+ * The product's 3D model goes second in the gallery (owner, 2026-12-06):
+ * right after the first photo, before the photo with the customer's card.
+ */
+export function withModelSlide<T>(gallery: { slides: T[]; cardSlide: number }, model: T | null): { slides: T[]; cardSlide: number } {
+  if (model === null) return gallery;
+  const at = Math.min(1, gallery.slides.length);
+  return {
+    slides: [...gallery.slides.slice(0, at), model, ...gallery.slides.slice(at)],
+    cardSlide: gallery.cardSlide >= at ? gallery.cardSlide + 1 : gallery.cardSlide,
+  };
+}
+
 /** The QR card's proportions (A4 portrait, the editor's 1240 × 1754 canvas). */
 export const CARD_ASPECT = 1754 / 1240;
 

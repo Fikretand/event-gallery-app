@@ -6,6 +6,7 @@ import {
   readDelivery,
   edgeColor,
   gallerySlides,
+  withModelSlide,
   formatKm,
   isOrderCardKey,
   isShopImageKey,
@@ -129,6 +130,18 @@ describe("gallerySlides", () => {
     expect(gallerySlides("main", ["design", "sizes"])).toEqual({ slides: ["design", "main", "sizes"], cardSlide: 1 });
     expect(gallerySlides("main", [])).toEqual({ slides: ["main"], cardSlide: 0 });
     expect(gallerySlides(null, ["a"])).toEqual({ slides: ["a"], cardSlide: -1 });
+  });
+});
+
+describe("withModelSlide", () => {
+  it("puts the 3D model second and keeps pointing at the card photo", () => {
+    expect(withModelSlide(gallerySlides("main", ["design", "sizes"]), "3d")).toEqual({
+      slides: ["design", "3d", "main", "sizes"],
+      cardSlide: 2,
+    });
+    expect(withModelSlide(gallerySlides("main", []), "3d")).toEqual({ slides: ["main", "3d"], cardSlide: 0 });
+    expect(withModelSlide({ slides: [], cardSlide: -1 }, "3d")).toEqual({ slides: ["3d"], cardSlide: -1 });
+    expect(withModelSlide(gallerySlides("main", ["design"]), null)).toEqual({ slides: ["design", "main"], cardSlide: 1 });
   });
 });
 

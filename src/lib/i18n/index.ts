@@ -1310,6 +1310,10 @@ export interface Dict {
     };
     viewProduct: string;
     closeProduct: string;
+    /** The stand in 3D, second in the product gallery. */
+    model3d: string;
+    model3dHint: string;
+    model3dThumb: string;
     payStatusPending: string;
     payStatusPaid: string;
     payStatusCod: string;

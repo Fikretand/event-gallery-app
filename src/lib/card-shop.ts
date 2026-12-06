@@ -11,6 +11,7 @@ import {
   type ShopOrder,
   type ShopOrderStatus,
 } from "@/lib/shop";
+import { standModelFor } from "@/lib/shop-models";
 import type { UserRecord } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
@@ -58,6 +59,7 @@ export async function loadCardShop(
       stock: product.stock_quantity,
       printSize: product.print_size,
       place: cardPlacement(product),
+      model: standModelFor(product.id),
     })),
     checkout: {
       delivery: {
@@ -114,6 +116,9 @@ export async function loadCardShop(
       orderedCod: s.orderedCod,
       paidThanks: s.paidThanks,
       viewProduct: s.viewProduct,
+      model3d: s.model3d,
+      model3dHint: s.model3dHint,
+      model3dThumb: s.model3dThumb,
       closeProduct: s.closeProduct,
     },
     paidThanks: s.paidThanks,
