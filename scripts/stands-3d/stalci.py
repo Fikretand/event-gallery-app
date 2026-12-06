@@ -351,6 +351,18 @@ def make_card(w, h, z0, style, y=0.0, thick=0.03):
         camera_icon(0, top - bh * 0.21, 1.25 * s, False)
         text("Vaš dizajn\novdje", F_BOLDITALIC, 1.2 * s, bcz - bh * 0.02, M["ink"], name="Naslov")
         text("VAŠA QR KARTICA IZ EDITORA", F_SANS, 0.33 * s, bcz - bh * 0.27, M["goldink"], spacing=1.3, name="Podnaslov")
+
+    # Dizajn i na poleđini: kopija okrenuta 180° oko uspravne ose kartice,
+    # pa se sa zadnje strane čita normalno (ne kao u ogledalu).
+    turn = Matrix.Translation((0, y, 0)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Translation((0, -y, 0))
+    bpy.context.view_layer.update()
+    for o in [o for o in objs if o is not card]:
+        back = o.copy()
+        back.data = o.data.copy()
+        back.name = o.name + "_poledjina"
+        link(back)
+        back.matrix_world = turn @ o.matrix_world
+        objs.append(back)
     return objs
 
 
@@ -621,16 +633,17 @@ cams = {
     "hero": camera("Kamera_hero", (0.45, 0.83, -0.27), 105),
     "front": camera("Kamera_front", (0, 1, -0.13), 100),
     "side": camera("Kamera_side", (-0.78, 0.55, -0.24), 100),
+    "back": camera("Kamera_back", (-0.42, -0.85, -0.25), 105),   # poleđina kartice
 }
 
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
-scene.cycles.samples = {"preview": 48, "final": 128, "hero": 128, "rest": 128}.get(MODE, 48)
+scene.cycles.samples = {"preview": 48, "final": 128, "hero": 128, "rest": 128, "back": 64}.get(MODE, 48)
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 16
 scene.cycles.transmission_bounces = 16
 scene.cycles.glossy_bounces = 8
-res = {"preview": 800, "final": 1600, "hero": 1600, "rest": 1600}.get(MODE, 800)
+res = {"preview": 800, "final": 1600, "hero": 1600, "rest": 1600, "back": 800}.get(MODE, 800)
 scene.render.resolution_x = scene.render.resolution_y = res
 scene.view_settings.view_transform = 'Khronos PBR Neutral'
 scene.view_settings.look = 'None'
@@ -638,8 +651,8 @@ scene.view_settings.exposure = -0.6
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "stalak.blend"))
 
-if MODE in ("preview", "final", "hero", "rest"):
-    which = {"preview": ["hero", "front"], "hero": ["hero"], "rest": ["front", "side"], "final": ["hero", "front", "side"]}[MODE]
+if MODE in ("preview", "final", "hero", "rest", "back"):
+    which = {"preview": ["hero", "front"], "hero": ["hero"], "rest": ["front", "side"], "back": ["back"], "final": ["hero", "front", "side"]}[MODE]
     for key in which:
         scene.camera = cams[key]
         scene.render.filepath = os.path.join(OUT, f"render-{key}{'-preview' if MODE == 'preview' else ''}.png")
