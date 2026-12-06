@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { StandModelViewer } from "@/components/stand-model-viewer";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
 import { WhopCheckoutDialog, type CheckoutDialogStrings } from "@/components/whop-checkout-dialog";
 import { t } from "@/lib/i18n/index";
 import { placeShopOrderAction, type PlaceOrderState } from "@/lib/shop-actions";
-import { SHIPPING_FEE_KM, formatKm, gallerySlides, orderTotal, type Delivery, type PaymentMethod } from "@/lib/shop-shared";
+import type { StandModel } from "@/lib/shop-models";
+import { SHIPPING_FEE_KM, formatKm, gallerySlides, orderTotal, withModelSlide, type Delivery, type PaymentMethod } from "@/lib/shop-shared";
 
 export type ShopCardProduct = {
   id: string;
@@ -22,6 +24,8 @@ export type ShopCardProduct = {
   printSize: string | null;
   /** Where the customer's card sits on the main photo, in % of the photo. */
   place: { left: number; top: number; width: number; height: number };
+  /** The stand in 3D, second in the gallery; null when there is no model. */
+  model: StandModel | null;
 };
 
 export type ShopCardStrings = {
@@ -68,6 +72,9 @@ export type ShopCardStrings = {
   paidThanks: string;
   viewProduct: string;
   closeProduct: string;
+  model3d: string;
+  model3dHint: string;
+  model3dThumb: string;
 };
 
 /** What the customer is asked for at checkout, filled from their profile. */
@@ -240,7 +247,8 @@ function ProductDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const orderRef = useRef<HTMLDivElement>(null);
-  const { slides, cardSlide } = gallerySlides(product.imageUrl, product.extraUrls);
+  const { slides, cardSlide } = withModelSlide(gallerySlides(product.imageUrl, product.extraUrls), product.model?.src ?? null);
+  const isModel = (src: string | undefined) => Boolean(product.model && src === product.model.src);
   const [slide, setSlide] = useState(cardSlide >= 0 ? cardSlide : 0);
   const go = (step: number) => setSlide((index) => (index + step + slides.length) % Math.max(slides.length, 1));
 
@@ -344,7 +352,11 @@ function ProductDialog({
       <div className="grid gap-6 p-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:p-6">
         <div>
           <div className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-image)] bg-paper-2">
-            <ProductPhoto product={product} src={slides[slide] ?? null} withCard={slide === cardSlide} look={look} label={s.withYourCard} eager />
+            {product.model && isModel(slides[slide]) ? (
+              <StandModelViewer model={product.model} label={s.model3d} hint={s.model3dHint} />
+            ) : (
+              <ProductPhoto product={product} src={slides[slide] ?? null} withCard={slide === cardSlide} look={look} label={s.withYourCard} eager />
+            )}
             {slides.length > 1 ? (
               <>
                 <button
@@ -377,7 +389,15 @@ function ProductDialog({
                   aria-current={index === slide ? "true" : undefined}
                   className={`relative aspect-square w-16 overflow-hidden rounded-[var(--radius-inner)] border-2 sm:w-20 ${index === slide ? "border-accent" : "border-transparent"}`}
                 >
-                  <ProductPhoto product={product} src={src} withCard={index === cardSlide} look={look} />
+                  {product.model && isModel(src) ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={product.model.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                      <span className="chip absolute bottom-1 right-1 bg-card px-1.5 py-0 text-xs">{s.model3dThumb}</span>
+                    </>
+                  ) : (
+                    <ProductPhoto product={product} src={src} withCard={index === cardSlide} look={look} />
+                  )}
                 </button>
               ))}
             </div>

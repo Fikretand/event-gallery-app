@@ -1815,6 +1815,9 @@ export const dict: Dict = {
     orderedCod: "Narudžba je zaprimljena. Plaćate pouzećem kad paket stigne; javit ćemo vam se ako nešto treba.",
     viewProduct: "Pogledaj proizvod",
     closeProduct: "Zatvori",
+    model3d: "Stalak u 3D prikazu",
+    model3dHint: "3D – povucite da okrenete",
+    model3dThumb: "3D",
     paidThanks: "Hvala, plaćanje je primljeno. Narudžba je potvrđena i stiže na vašu adresu.",
     ownCard: {
       title: "Koja kartica ide na stalak?",

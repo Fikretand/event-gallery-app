@@ -344,6 +344,21 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   `2-primjer-sa-karticom.jpg`), three steps, **no prices and no ordering**
   (owner's call); ordering is in the dashboard after signup. Copy in
   `landing.stands`.
+- **3D stands (2026-12-06):** every stand has a 3D model with the "Vaš
+  dizajn ovdje" card in it, **second in the product gallery** (owner's call):
+  `withModelSlide` (shop-shared, tested) puts it after the first photo and
+  keeps the dialog opening on the card photo. Files in `public/models/stalci/`
+  (`<slug>.glb` in metres, `<slug>-poster.webp` as thumbnail and loading
+  still); product id → slug in `src/lib/shop-models.ts` (a product without an
+  entry has no 3D slide). `stand-model-viewer.tsx` loads three.js only when
+  the slide opens (OrbitControls, RoomEnvironment, slow auto-turn until
+  touched, none with reduced motion, poster stays without WebGL); it swaps
+  the GLB's transmissive acrylic for faint alpha glass, because three's
+  transmission blurs the card behind it. Models are made in Blender 5.3 by
+  `scripts/stands-3d/stalci.py` (sizes from the Temu "3-dimenzije" photos,
+  card size from `print_size`); the owner's copy and renders live in
+  `Desktop/Temu narudzba/3d`. A new stand = a builder in that script, then
+  the two files and one line in `shop-models.ts`.
 - Tables `shop_products`, `shop_orders`: service role only. Migrations
   `round8_video_message_privacy_and_shop.sql` (applied 2026-11-30) and
   `round8b_shop_card_orders.sql` (card placement, event and card on orders; applied 2026-12-02) and

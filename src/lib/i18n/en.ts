@@ -1809,6 +1809,9 @@ export const dict: Dict = {
     errorPayment: "Card payment is not working right now. Choose cash on delivery or try later.",
     orderedCod: "Order received. You pay on delivery; we will get in touch if anything is needed.",
     viewProduct: "View product",
+    model3d: "The stand in 3D",
+    model3dHint: "3D – drag to turn",
+    model3dThumb: "3D",
     closeProduct: "Close",
     paidThanks: "Thank you, your payment arrived. The order is confirmed and on its way to your address.",
     ownCard: {
