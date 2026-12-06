@@ -332,6 +332,12 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   orders are hidden from the customer's lists; admin sees them as "Card:
   awaiting payment". **All WHOP_* env vars are production-only in Vercel**,
   so card payment works only on www.confetti.ba, not on previews.
+- **Own design (2026-12-06):** the stands page asks "Koja kartica ide na
+  stalak?": the editor's card, or an image the customer made elsewhere (Canva:
+  PNG/JPG/WebP, ≤ 25 MB). `src/lib/own-card.ts` draws it in the browser at
+  ≤ 2480 px for the order (PNG, JPEG when over 4.8 MB, transparency on white)
+  and small for the previews + edge colour; it lives for the visit only. The
+  order action re-encodes whatever arrives with sharp, so nothing changed there.
 - **Landing section (2026-12-06):** "Vaša QR kartica, odštampana i na
   stolu" between "Dva načina" and pricing: five stand photos with the sample
   card (`public/landing/stalci/*.webp`, from the owner's
