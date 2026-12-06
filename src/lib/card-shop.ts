@@ -117,6 +117,7 @@ export async function loadCardShop(
       closeProduct: s.closeProduct,
     },
     paidThanks: s.paidThanks,
+    ownCard: s.ownCard,
     myOrders: {
       title: s.myOrders,
       items: orders

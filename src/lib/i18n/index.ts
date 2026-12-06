@@ -1294,6 +1294,20 @@ export interface Dict {
     errorPayment: string;
     orderedCod: string;
     paidThanks: string;
+    /** Choosing between the editor's card and the customer's own design (e.g. from Canva). */
+    ownCard: {
+      title: string;
+      fromEditor: string;
+      fromUpload: string;
+      upload: string;
+      change: string;
+      hint: string;
+      qrReminder: string;
+      reading: string;
+      errorType: string;
+      errorRead: string;
+      usingUpload: string;
+    };
     viewProduct: string;
     closeProduct: string;
     payStatusPending: string;
