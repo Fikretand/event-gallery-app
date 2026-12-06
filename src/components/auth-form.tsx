@@ -90,6 +90,7 @@ export function AuthForm({
   intent = "photographer",
   plan = "solo",
   defaultEmail,
+  fromOffer = false,
   strings,
 }: {
   action: (
@@ -101,6 +102,8 @@ export function AuthForm({
   plan?: "solo" | "pro";
   /** Filled in when the person arrives from a discount email. */
   defaultEmail?: string;
+  /** Came through a discount email's link: the new account opens on Plaćanje. */
+  fromOffer?: boolean;
   strings?: Partial<AuthStrings>;
 }) {
   const pathname = usePathname();
@@ -140,6 +143,7 @@ export function AuthForm({
         {mode === "signup" ? <input type="hidden" name="intent" value={resolvedIntent} /> : null}
         {mode === "signup" ? <input type="hidden" name="plan" value={plan} /> : null}
         {mode === "signup" ? <input type="hidden" name="locale" value={locale} /> : null}
+        {mode === "signup" && fromOffer ? <input type="hidden" name="offer" value="1" /> : null}
         <div>
           {/* h2: the page around the form owns the one h1. */}
           <h2 className="title text-ink">

@@ -53,6 +53,7 @@ export default async function SignupPage({
         intent={intent}
         plan={plan}
         defaultEmail={cleanEmail(resolvedSearchParams?.email)}
+        fromOffer={resolvedSearchParams?.offer === "1" && isCouple}
         strings={d}
       />
     </AuthScreen>

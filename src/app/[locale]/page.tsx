@@ -95,6 +95,9 @@ const ROUTE_PHOTOS: { photographer: LandingPhoto; host: LandingPhoto } = {
  * The component, its scenes and its WebP assets all stay in tree; flip this
  * back to true to show it again. While false, its lazy chunk is never loaded.
  */
+/** Stand photos with the sample card (public/landing/stalci, 480/720 w WebP). */
+const STAND_PHOTOS = ["zlatni-akrilni", "drveni-polukruzni", "akrilni-crna-baza", "mali-zlatni-prsten", "drvena-stipaljka"];
+
 const SHOW_EXPLAINER = false;
 
 export async function generateMetadata({
@@ -311,6 +314,53 @@ export default async function HomePage({
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* ─── The printed card in a stand. No prices or ordering here: the
+           stands are ordered from the dashboard once an account exists. ─── */}
+      <section className="band">
+        <div className="shell grid gap-y-[var(--space-lg)] lg:grid-cols-12 lg:gap-x-[var(--gap-columns)]">
+          <h2 className="section-head text-ink lg:col-span-7">
+            {d.stands.title}
+            <span className="display-s mt-[var(--space-sm)] block italic text-accent">{d.stands.titleAccent}</span>
+          </h2>
+          <div className="lg:col-span-5 lg:self-end">
+            <p className="max-w-[52ch] text-[1.0625rem] leading-relaxed text-ink-2">{d.stands.body}</p>
+            <ol className="mt-[var(--space-md)] grid gap-2 text-ink-2">
+              {d.stands.steps.map((step, i) => (
+                <li key={step} className="flex gap-3">
+                  <span className="num font-semibold text-accent">{i + 1}.</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+        <ul className="shell mt-[var(--space-2xl)] grid grid-cols-2 gap-[var(--space-md)] md:grid-cols-4 lg:grid-cols-5">
+          {STAND_PHOTOS.map((name, i) => (
+            <li key={name} className={i === 4 ? "hidden lg:block" : undefined}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/landing/stalci/${name}-720.webp`}
+                srcSet={`/landing/stalci/${name}-480.webp 480w, /landing/stalci/${name}-720.webp 720w`}
+                sizes="(min-width: 1024px) 20vw, (min-width: 768px) 25vw, 50vw"
+                alt={d.stands.names[i] ?? ""}
+                width={720}
+                height={720}
+                loading="lazy"
+                decoding="async"
+                className="aspect-square h-auto w-full rounded-[var(--radius-image)] bg-paper-3 object-cover"
+              />
+              <p className="mt-2 text-sm text-ink-2">{d.stands.names[i]}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="shell mt-[var(--space-xl)] flex flex-col items-start gap-[var(--space-md)] sm:flex-row sm:items-center sm:justify-between">
+          <p className="meta max-w-[60ch]">{d.stands.note}</p>
+          <Link href={lp("/get-started")} data-track="stands_signup" className="btn btn-ink w-full sm:w-auto">
+            {d.stands.cta}
+          </Link>
+        </div>
       </section>
 
       {/* ─── Pricing, monthly or yearly ───────────────────────────────── */}

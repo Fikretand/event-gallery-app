@@ -1,4 +1,3 @@
-import { hasActiveSubscription } from "@/lib/billing";
 import { isOrderCardKey, isShopImageKey, type ShopOrder, type ShopProduct } from "@/lib/shop-shared";
 import { createSignedDownloadUrl } from "@/lib/storage";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -41,10 +40,12 @@ function normalizeOrder(row: ShopOrder): ShopOrder {
   };
 }
 
-/** Who sees the shop in their dashboard: accounts that paid for a plan, and admins. */
-export function canUseShop(profile: Pick<UserRecord, "role" | "subscription_status"> | null | undefined) {
-  if (!profile) return false;
-  return profile.role === "admin" || hasActiveSubscription(profile);
+/**
+ * Who sees the shop and can order: every signed-in account, trial included
+ * (owner, 2026-12-06: a stand is sold on its own, not only with a plan).
+ */
+export function canUseShop(profile: Pick<UserRecord, "role" | "subscription_status"> | null | undefined): boolean {
+  return Boolean(profile);
 }
 
 export async function listAllProducts(): Promise<ShopProduct[]> {
