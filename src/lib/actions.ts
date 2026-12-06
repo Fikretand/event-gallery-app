@@ -96,8 +96,11 @@ export async function signupAction(_: { error?: string } | undefined | void, for
     return { error: WEAK_PASSWORD };
   }
 
-  // Came from a discount email: the new account lands where the discount is applied.
-  const nextPath = intent === "couple" && (await readOfferCode()) ? "/dashboard/billing" : resolveAccountRedirect(intent);
+  // A new account starts by making its event. Only someone who came through a
+  // discount email's link (offer=1) lands where the discount is applied; a
+  // code cookie left from an earlier visit no longer decides it (2026-12-06).
+  const fromOffer = formData.get("offer") === "1";
+  const nextPath = intent === "couple" && fromOffer && (await readOfferCode()) ? "/dashboard/billing" : `${locale === "bs" ? "/bs" : ""}/dashboard/events/new`;
   const redirectTo = `${env.appUrl.replace(/\/$/, "")}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
 
   const { data, error } = await supabase.auth.signUp({

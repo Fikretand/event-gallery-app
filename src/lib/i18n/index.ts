@@ -167,6 +167,17 @@ export interface Dict {
     forCouplesCtaSecondary: string;
     whoForEyebrow: string;
     whoForTitle: string;
+    /** Printed QR card on a table stand: shown without prices, ordered from the dashboard. */
+    stands: {
+      title: string;
+      titleAccent: string;
+      body: string;
+      steps: string[];
+      note: string;
+      cta: string;
+      /** One name per photo, in the order of STAND_PHOTOS. */
+      names: string[];
+    };
     photographerCardBody: string;
     coupleCardBody: string;
     /** "now" — the time on the phone notification. */

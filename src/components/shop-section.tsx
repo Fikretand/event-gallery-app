@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/utils";
  * The dashboard's pointer to the card shop: stands and holders sold with the
  * customer's own QR card in them. Ordering happens on the event's QR card
  * page, where each product is shown with that card; here is only the
- * invitation and the customer's orders. Paid plans (and admins) only.
+ * invitation and the customer's orders. Every signed-in account.
  */
 export async function ShopSection({
   profile,
