@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AccountType, EventRecord } from "@/lib/types";
+import { EVENT_DATE_REQUIRED_ERROR } from "@/lib/constants";
 import { t, type Dict } from "@/lib/i18n/index";
 
 export function EventSettingsForm({
@@ -154,7 +155,11 @@ export function EventSettingsForm({
           {isCouple ? s.requirePinGalleryCouple : s.requirePinGalleryPhotographer}
         </label>
 
-        {state?.error ? <div role="alert" className="notice notice-error md:col-span-2">{state.error}</div> : null}
+        {state?.error ? (
+          <div role="alert" className="notice notice-error md:col-span-2">
+            {state.error === EVENT_DATE_REQUIRED_ERROR ? s.dateRequired : state.error}
+          </div>
+        ) : null}
         {!state?.error && (state || saved) ? (
           <div role="status" className="notice notice-success md:col-span-2">
             {isCouple ? s.savedCouple : s.savedPhotographer}

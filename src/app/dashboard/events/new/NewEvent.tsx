@@ -21,9 +21,14 @@ export async function NewEvent({
   const d = getDictionary(locale).dashboard;
   const prefix = localePrefix(locale);
 
+  // The account decides which questions are asked; ?intent= only stands in
+  // when there is no account to read (local runs without Supabase). A couple
+  // arriving from signup has no ?intent=, and was shown the photographer's
+  // optional date, which the action then refused.
+  let accountType = normalizeAccountType(searchParams?.intent);
   if (hasSupabase) {
     const { user, supabase } = await getRequiredUser();
-    const accountType = await getAccountTypeForUser(supabase, user.id, user.user_metadata?.account_type);
+    accountType = await getAccountTypeForUser(supabase, user.id, user.user_metadata?.account_type);
     if (accountType === "couple") {
       const existingEvents = await listOwnerEvents(user.id);
       if (existingEvents.length > 0) {
@@ -32,7 +37,7 @@ export async function NewEvent({
     }
   }
 
-  const intent = normalizeAccountType(searchParams?.intent);
+  const intent = accountType;
   const isCouple = intent === "couple";
 
   return (
