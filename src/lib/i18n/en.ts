@@ -751,6 +751,7 @@ export const dict: Dict = {
       heading: "Event settings",
       introPhotographer: "Update event details, upload rules, expiry, and gallery protection without recreating the event.",
       introCouple: "Update your event details, guest upload rules, expiry, and gallery privacy without creating a new event.",
+      dateRequired: "Choose the event's date. A One Event gallery's dates are counted from it.",
       linksNote:
         "Public guest links, client gallery links, and QR codes stay fixed after event creation so previously shared links and printed QR cards keep working.",
       planWindowNote:

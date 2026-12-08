@@ -754,6 +754,7 @@ export const dict: Dict = {
       heading: "Postavke događaja",
       introPhotographer: "Ažuriraj detalje događaja, pravila prijenosa, istek i zaštitu galerije bez ponovnog kreiranja događaja.",
       introCouple: "Ažuriraj detalje događaja, pravila prijenosa gostiju, istek i privatnost galerije bez kreiranja novog događaja.",
+      dateRequired: "Izaberite datum događaja. Od njega se računaju rokovi galerije za jedan događaj.",
       linksNote:
         "Javni linkovi za goste, linkovi galerije klijenta i QR kodovi ostaju fiksni nakon kreiranja događaja, pa ranije podijeljeni linkovi i odštampane QR kartice nastavljaju raditi.",
       planWindowNote:

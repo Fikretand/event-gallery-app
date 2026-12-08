@@ -77,10 +77,20 @@ export function formatDaysUntilPurge(value: string | null | undefined, retention
   return `Permanently deleted in ${days} day${days === 1 ? "" : "s"}`;
 }
 
+/**
+ * Event addresses are ASCII, with letters transliterated the way people type
+ * them here: "Vjenčanje Đurđe" → "vjencanje-djurdje". Only new events are
+ * slugged, so existing addresses never change.
+ */
 export function slugify(input: string) {
   return input
     .toLowerCase()
     .trim()
+    // đ has no decomposition, so NFD alone would drop it.
+    .replace(/đ/g, "dj")
+    // č ć š ž (and é, ü…) split into a base letter plus a mark; drop the mark.
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
