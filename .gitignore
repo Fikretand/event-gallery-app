@@ -43,3 +43,4 @@ next-env.d.ts
 
 # lead-finder: lead lists hold personal data, never commit them
 /lead-podaci/
+__pycache__/
