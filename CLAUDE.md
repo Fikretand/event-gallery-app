@@ -458,6 +458,24 @@ These are loaded server-side by Resvg for the poster API, and client-side via
   Hobby last an hour. The 2026-11-18 failure was a 401: the production
   `WHOP_API_KEY` had been revoked in Whop; the owner made a new one.
 
+### Lead finder: outreach skill (2026-12-09)
+- `.claude/skills/lead-finder/` (`/lead-finder [fotograf|lokacija|planer|par]`), adapted
+  from Christopher Thanisch's MIT "lead-finder" skill and translated to Bosnian. Finds
+  people who publicly write about the problem Confetti solves, keeps their exact words,
+  finds the business contact, drafts one message per lead. Offer, segments, search plan
+  and message templates: `references/confetti.md`.
+- Working files live in **`lead-podaci/`** (gitignored: personal data, never commit).
+  Scripts: `leads.py` (merge, score, export, `ocisti` = delete no-reply leads after 90
+  days), `nadji_email.py`, `apify_scrape.py` (`APIFY_TOKEN`), `posalji.py` (SMTP; preview
+  unless `--posalji`, 30/day, adds sender + opt-out footer and `List-Unsubscribe`, skips
+  `lead-podaci/odjave.txt`, already-mailed, guessed addresses and couples).
+- Rules baked in: B2B only by email (photographers, venues, planners, at an address the
+  business published); couples are never emailed or DMed, only a public reply, by the owner,
+  where they asked; HR/EU by DM until a lawyer says otherwise; nothing is sent without the
+  owner's approval per batch. Open for the owner: a separate sending address/subdomain
+  (keep Resend's domain clean), partner terms for venues/planners, and a line in the
+  Privacy policy about this processing.
+
 ### Reports ("Prijavi")
 - The public viewer has a report button with a reason (inappropriate /
   private / other). `POST /api/media/[id]/report` — **unauthenticated** —
