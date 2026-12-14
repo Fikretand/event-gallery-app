@@ -75,7 +75,7 @@ function copyFor(kind: GuideEmailKind, i: GuideEmailInput): Copy {
             "Hvala što ste preuzeli „Vodič za vjenčanje bez stresa“. Unutra je ono što biste voljeli da vam neko kaže prije nego što potpišete ugovor sa salom:",
           ],
           list: [
-            "koliko stvari stvarno koštaju u BiH, s primjerom budžeta za 200 gostiju",
+            "koliko stvari stvarno koštaju u BiH, s primjerom budžeta za 100 gostiju",
             "pitanja za salu, fotografa i muziku",
             "plan dana s rezervama u satnici i SOS torba",
             "lokacije za slikanje u Sarajevu i širom BiH",
@@ -94,7 +94,7 @@ function copyFor(kind: GuideEmailKind, i: GuideEmailInput): Copy {
           heading: "Here is your guide",
           paragraphs: ["Thanks for downloading the wedding guide. Inside is what you would want to know before signing with a venue:"],
           list: [
-            "what things really cost in Bosnia and Herzegovina, with a sample budget for 200 guests",
+            "what things really cost in Bosnia and Herzegovina, with a sample budget for 100 guests",
             "questions for the venue, the photographer and the band",
             "a day plan with buffers and an emergency bag",
             "photo locations in Sarajevo and across the country",
