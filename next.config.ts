@@ -56,6 +56,12 @@ const nextConfig: NextConfig = {
       { source: "/popust", destination: "/bs/popust", permanent: false },
       { source: "/ig", destination: "/bs/popust?utm_source=instagram&utm_medium=bio", permanent: false },
       { source: "/tt", destination: "/bs/popust?utm_source=tiktok&utm_medium=bio", permanent: false },
+      // The same for the wedding guide. Exact paths only: the PDF and photos
+      // under /vodic/… are files and must keep working.
+      { source: "/vodic", destination: "/bs/vodic/vjencanje?utm_source=instagram&utm_medium=bio", permanent: false },
+      { source: "/vodic-tt", destination: "/bs/vodic/vjencanje?utm_source=tiktok&utm_medium=bio", permanent: false },
+      { source: "/vodic-dm", destination: "/bs/vodic/vjencanje?utm_source=instagram&utm_medium=dm", permanent: false },
+      { source: "/vodic-story", destination: "/bs/vodic/vjencanje?utm_source=instagram&utm_medium=story", permanent: false },
     ];
   },
   async headers() {
