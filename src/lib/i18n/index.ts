@@ -726,6 +726,7 @@ export interface Dict {
       heading: string;
       introPhotographer: string;
       introCouple: string;
+      dateRequired: string;
       linksNote: string;
       planWindowNote: string; // {{uploadEnds}} {{accessEnds}}
       planWindowNoteSub: string;

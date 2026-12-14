@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { normalizeAccountType } from "@/lib/account";
+import { EVENT_DATE_REQUIRED_ERROR } from "@/lib/constants";
 import type { Dict, Locale } from "@/lib/i18n/index";
 import type { AccountType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -200,7 +201,7 @@ export function EventCreateWizard({
       ) : null}
       {state?.error ? (
         <p role="alert" className="notice notice-error mt-[var(--space-md)]">
-          {state.error}
+          {state.error === EVENT_DATE_REQUIRED_ERROR ? w.dateRequired : state.error}
         </p>
       ) : null}
 

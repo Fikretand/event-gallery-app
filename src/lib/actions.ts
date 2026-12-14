@@ -12,7 +12,7 @@ import { isValidPublicProfileUrl, normalizeAccountType, resolveAccountRedirect }
 import { SIGNUP_COOKIE } from "@/lib/analytics";
 import { authErrorCode } from "@/lib/auth-errors";
 import { getAccountTypeForUser, getRequiredUser, getUserProfile } from "@/lib/auth";
-import { GALLERY_UNLOCK_RATE_LIMIT, PROFILE_AVATAR_MAX_MB } from "@/lib/constants";
+import { EVENT_DATE_REQUIRED_ERROR, GALLERY_UNLOCK_RATE_LIMIT, PROFILE_AVATAR_MAX_MB } from "@/lib/constants";
 import { env } from "@/lib/env";
 import {
   CURRENT_PASSWORD_WRONG,
@@ -238,7 +238,7 @@ export async function createEventAction(_: { error?: string } | undefined | void
     }
     const eventDate = String(formData.get("eventDate") ?? "");
     if (accountType === "couple" && !eventDate) {
-      throw new Error("Event date is required for the One Wedding plan.");
+      throw new Error(EVENT_DATE_REQUIRED_ERROR);
     }
     const expiresAtInput = String(formData.get("expiresAt") ?? "");
     const expiresAt =
@@ -620,7 +620,7 @@ export async function updateEventAction(
     const accountType = await getAccountTypeForUser(supabase, user.id, user.user_metadata?.account_type);
     const eventDate = String(formData.get("eventDate") ?? "") || existingEvent.event_date || "";
     if (accountType === "couple" && !eventDate) {
-      throw new Error("Event date is required for the One Wedding plan.");
+      throw new Error(EVENT_DATE_REQUIRED_ERROR);
     }
     const expiresAtInput = String(formData.get("expiresAt") ?? "");
     const coupleMaxAccessEndsAt =

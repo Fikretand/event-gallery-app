@@ -37,3 +37,10 @@ export const PHOTOGRAPHER_UPLOAD_RATE_LIMIT = {
   windowMs: 60_000,
   maxRequests: 60,
 };
+
+/**
+ * Returned by the event actions when a One Event account leaves the date
+ * empty. The forms turn it into their own language's sentence (the action is
+ * not told the locale).
+ */
+export const EVENT_DATE_REQUIRED_ERROR = "event_date_required";
