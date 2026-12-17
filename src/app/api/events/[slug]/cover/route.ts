@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { recordEventActivity } from "@/lib/events";
+import { isGalleryClosed } from "@/lib/plan-rules";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,13 +31,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
     const { data: event } = await supabase
       .from("events")
-      .select("id, owner_user_id")
+      .select("id, owner_user_id, expires_at, status")
       .eq("slug", slug)
       .eq("owner_user_id", user.id)
       .single();
 
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
+    }
+    if (isGalleryClosed(event)) {
+      return NextResponse.json({ error: "This gallery is closed.", code: "EVENT_CLOSED" }, { status: 409 });
     }
 
     if (coverImageId) {

@@ -18,6 +18,7 @@ import {
   listOwnerEvents,
 } from "@/lib/events";
 import { getDictionary, localePrefix, t, type Locale, daysWord } from "@/lib/i18n/index";
+import { subscriptionWindDown } from "@/lib/plan-rules";
 import { retentionSchedule } from "@/lib/retention";
 import type { TrialState } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
@@ -67,7 +68,7 @@ export async function DashboardHome({
   // the limits (a trial account used to read "Solo" as if it had paid).
   const planLabel = profile?.plan_tier === "pro" ? "Pro" : "Solo";
   const trial = profile
-    ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status)
+    ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status, { externalId: profile.subscription_external_id, endedAt: profile.subscription_event_at })
     : null;
 
   const prefix = localePrefix(locale);
@@ -116,11 +117,11 @@ export async function DashboardHome({
         ) : null}
 
         {trial && <TrialBanner trial={trial} strings={d} prefix={prefix} locale={locale} />}
-        {/* Only for photographers who never paid: their events' files go after the grace period. */}
+        {/* Photographers who never paid, or whose paid plan ended: their files go after the grace period. */}
         {profile && events.length > 0 ? (
           <RetentionNotice
             schedule={retentionSchedule(profile, null)}
-            kind="trial"
+            kind={subscriptionWindDown(profile) ? "lapsed" : "trial"}
             strings={d.retention}
             locale={locale}
             href={`${prefix}/dashboard/billing`}

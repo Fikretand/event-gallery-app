@@ -702,11 +702,22 @@ marketing copy still leans wedding-centric).
 - **BiH:** Bosnian UI, affordable pricing, future physical print products
 - **Global:** English, premium SaaS positioning
 
-**Photographer plan limits** (`src/lib/constants.ts`):
-- Solo: 5 active events, 100 GB live storage
-- Pro: 25 active events, 500 GB live storage
+**Photographer plan limits** (`src/lib/constants.ts`, decided 2026-12-17):
+- Solo: 5 open galleries, 200 GB storage. Pro: 25 open galleries, 1 TB.
+- The photographer picks how long each gallery is open (1/3/6/12 months or no
+  end). Past its end a gallery is **closed**: clients and guests see nothing,
+  the owner can only view, download (ZIP) or delete it; it frees its slot;
+  reopening needs a free slot. Read-only guard: `assertGalleryOpen` /
+  `isGalleryClosed` (`src/lib/plan-rules.ts`, tested).
+- Event date is required and locks after the first guest upload. Guests upload
+  until event date + 30 days, the owner until + 90 days; never extendable.
+- After a paid plan ends: 30 days everything works, then galleries close, and
+  on day 90 the nightly purge deletes files **and events** (`retention.ts`).
+  Paying again before that restores everything. Warning emails
+  (`src/lib/plan-notices.ts`, table `plan_notices`, migration
+  `round9_plan_notices.sql`, applied 2026-12-17) go out from the nightly cron.
 
-**Couple plan limits:** 1 event, 30-day upload window, 90-day gallery access.
+**Couple plan limits:** 1 event, 100 GB, 30-day upload window, 6-month (183-day) gallery access.
 
 **Trial logic** (`computeTrialState`): 7 days OR 20 photos, whichever first.
 Bypassed only for admins and active/trialing subscribers.

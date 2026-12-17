@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getMediaById, recordEventActivity, toggleMediaHidden } from "@/lib/events";
+import { isGalleryClosed } from "@/lib/plan-rules";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +27,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     if (media.event.owner_user_id !== user.id) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+
+    // A closed gallery is read-only for its owner (plan-rules.ts).
+    if (isGalleryClosed(media.event)) {
+      return NextResponse.json({ error: "This gallery is closed.", code: "EVENT_CLOSED" }, { status: 409 });
     }
 
     const payload = await request.json();

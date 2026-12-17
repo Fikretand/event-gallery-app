@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getRequiredUser } from "@/lib/auth";
 import { getOwnerEventBySlug } from "@/lib/events";
+import { isGalleryClosed } from "@/lib/plan-rules";
 import { SAVED_CARD_MAX_BYTES } from "@/lib/qr-card-editor/saved-card";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -16,6 +17,8 @@ export async function saveQrCardAction(slug: string, json: string): Promise<{ ok
   const { user } = await getRequiredUser();
   const event = await getOwnerEventBySlug(user.id, slug);
   if (!event) return { error: "not_found" };
+  // A closed gallery is read-only; its QR card has nothing left to collect.
+  if (isGalleryClosed(event)) return { error: "closed" };
   if (json.length > SAVED_CARD_MAX_BYTES) return { error: "too_big" };
 
   let card: { presetId?: unknown; canvas?: unknown };

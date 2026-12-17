@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { PHOTOGRAPHER_UPLOAD_RATE_LIMIT } from "@/lib/constants";
-import { computeTrialState, countUserMediaFiles, getAccountUsage, getEventAccountType, getOwnerEventBySlug, incrementRateLimitCount, isEventExpired, isGuestUploadWindowClosed, trialBatchExceeds } from "@/lib/events";
+import { computeTrialState, countUserMediaFiles, getAccountUsage, getEventAccountType, getOwnerEventBySlug, incrementRateLimitCount, isEventExpired, isOwnerUploadWindowClosed, trialBatchExceeds } from "@/lib/events";
 import { getUserProfile } from "@/lib/auth";
 import { buildUploadGrants } from "@/lib/media";
 import { isRateLimited } from "@/lib/rate-limit";
@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     }
 
     const accountType = await getEventAccountType(user.id);
-    if (isGuestUploadWindowClosed(event, accountType)) {
+    if (isOwnerUploadWindowClosed(event, accountType)) {
       return NextResponse.json(
         { error: "The upload window for this event has closed.", code: "OWNER_WINDOW_CLOSED" },
         { status: 410 },
@@ -75,7 +75,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       countUserMediaFiles(user.id),
     ]);
     if (profile) {
-      const trial = computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status);
+      const trial = computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status, { externalId: profile.subscription_external_id, endedAt: profile.subscription_event_at });
       if (trial.status === "expired") {
         return NextResponse.json(
           { error: "Your free trial has expired. Please upgrade your plan to continue uploading.", code: "TRIAL_ENDED" },

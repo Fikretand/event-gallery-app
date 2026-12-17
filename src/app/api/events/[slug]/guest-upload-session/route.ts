@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ACCEPTED_VIDEO_TYPES, GUEST_UPLOAD_RATE_LIMIT } from "@/lib/constants";
 import { buildUploadGrants } from "@/lib/media";
 import { computeTrialState, countUserMediaFiles, createGuestUploadSession, getAccountUsage, getEventAccountType, getPublicEventBySlug, incrementRateLimitCount, isEventExpired, isGuestUploadWindowClosed, trialBatchExceeds } from "@/lib/events";
+import { subscriptionWindDown, windDownPhase } from "@/lib/plan-rules";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isRateLimited } from "@/lib/rate-limit";
 import { hashIp, verifyPin } from "@/lib/security";
@@ -91,7 +92,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
         countUserMediaFiles(event.owner_user_id),
       ]);
       if (ownerProfile) {
-        const trial = computeTrialState(ownerProfile.created_at, ownerProfile.plan_tier, photosUsed, ownerProfile.role, ownerProfile.subscription_status);
+        // A photographer whose paid plan ended over 30 days ago: closed, not "trial ended".
+        const lapsed = windDownPhase(subscriptionWindDown(ownerProfile));
+        if (lapsed === "closed" || lapsed === "purge") {
+          return NextResponse.json(
+            { error: "This event is closed. Please contact the event organiser.", code: "HOST_PLAN_ENDED" },
+            { status: 403 },
+          );
+        }
+        const trial = computeTrialState(ownerProfile.created_at, ownerProfile.plan_tier, photosUsed, ownerProfile.role, ownerProfile.subscription_status, { externalId: ownerProfile.subscription_external_id, endedAt: ownerProfile.subscription_event_at });
         if (trial.status === "expired") {
           return NextResponse.json(
             { error: "The event host's free trial has ended. Please contact the event organiser.", code: "HOST_TRIAL_ENDED" },

@@ -4,6 +4,8 @@ import {
   COUPLE_GUEST_UPLOAD_MB,
   DEFAULT_MAX_GUEST_UPLOAD_MB,
   GUEST_UPLOAD_MB_RANGE,
+  ONE_EVENT_EVENT_LIMIT,
+  ONE_EVENT_STORAGE_LIMIT_BYTES,
   PRO_ACTIVE_EVENT_LIMIT,
   PRO_STORAGE_LIMIT_BYTES,
   SOLO_ACTIVE_EVENT_LIMIT,
@@ -18,6 +20,7 @@ import { createSignedDownloadUrl, deleteStoredObject, publicMediaUrl } from "@/l
 import { enrichMediaWithUrls, processMediaRecord } from "@/lib/media";
 import { isEventObjectKey, isUserAvatarKey, reportForeignKey } from "@/lib/object-keys";
 import { isNeverPaid, retentionSchedule, shouldPurge } from "@/lib/retention";
+import { GUEST_UPLOAD_DAYS, ONE_EVENT_ACCESS_DAYS, guestUploadEndsAt, isGalleryClosed, ownerUploadEndsAt, subscriptionWindDown, windDownPhase } from "@/lib/plan-rules";
 import type {
   AccountUsage,
   AccountType,
@@ -36,8 +39,8 @@ import type {
 import { absoluteUrl, slugify } from "@/lib/utils";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
-const COUPLE_UPLOAD_WINDOW_DAYS = 30;
-const COUPLE_ACCESS_WINDOW_DAYS = 90;
+const COUPLE_UPLOAD_WINDOW_DAYS = GUEST_UPLOAD_DAYS;
+const COUPLE_ACCESS_WINDOW_DAYS = ONE_EVENT_ACCESS_DAYS;
 
 function addDays(base: string, days: number) {
   return new Date(new Date(base).getTime() + days * DAY_IN_MS).toISOString();
@@ -133,12 +136,40 @@ export function validateCoupleExpiry(expiresAt: string | undefined, maxAllowedIs
   return expiresAt;
 }
 
+/**
+ * Guests upload until 30 days after the event, on every plan. For a
+ * photographer this used to be open for as long as the gallery was, so one
+ * gallery (and its printed QR code) could collect the next client's wedding.
+ */
 export function isGuestUploadWindowClosed(event: Pick<EventRecord, "created_at" | "event_date" | "expires_at">, accountType: AccountType) {
   if (accountType !== "couple") {
-    return false;
+    return guestUploadEndsAt(event).getTime() < Date.now();
   }
 
   return new Date(getCoupleUploadEndsAt(event)).getTime() < Date.now();
+}
+
+/**
+ * The owner's own uploads: a photographer adds files until 90 days after the
+ * event (finals and late additions); a One Event host within the plan's
+ * upload window, as before.
+ */
+/**
+ * A closed gallery (its end date passed) is read-only for its owner: they can
+ * view it, download it or delete it, and reopen it with a new end date when a
+ * slot is free (updateEventAction). Every other change refuses with this.
+ */
+export function assertGalleryOpen(event: Pick<EventRecord, "expires_at" | "status">) {
+  if (isGalleryClosed(event)) {
+    throw new Error("EVENT_CLOSED");
+  }
+}
+
+export function isOwnerUploadWindowClosed(event: Pick<EventRecord, "created_at" | "event_date" | "expires_at">, accountType: AccountType) {
+  if (accountType !== "couple") {
+    return ownerUploadEndsAt(event).getTime() < Date.now();
+  }
+  return isGuestUploadWindowClosed(event, accountType);
 }
 
 export async function getEventAccountType(ownerUserId: string) {
@@ -217,10 +248,35 @@ export async function listPublicPhotographers(limit = 6) {
   );
 }
 
+/** The limits an account works within: One Event for couples, else its photographer tier. */
+export function getPlanLimits(accountType: AccountType, planTier: PhotographerPlanTier = "solo") {
+  if (accountType === "couple") {
+    return { activeEventLimit: ONE_EVENT_EVENT_LIMIT, storageLimitBytes: ONE_EVENT_STORAGE_LIMIT_BYTES };
+  }
+  return getPhotographerPlanLimits(planTier);
+}
+
+/** Whether any guest has uploaded to the event (deleted files count: they were sent). */
+export async function eventHasGuestUploads(eventId: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return false;
+  const { count } = await admin
+    .from("media_files")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId)
+    .eq("source_type", "guest");
+  return (count ?? 0) > 0;
+}
+
 export async function getAccountUsage(ownerUserId: string): Promise<AccountUsage> {
   const admin = createSupabaseAdminClient();
-  const planTier = await getPhotographerPlanTier(ownerUserId);
-  const limits = getPhotographerPlanLimits(planTier);
+  const { data: owner } = admin
+    ? await admin.from("users").select("plan_tier, account_type").eq("id", ownerUserId).maybeSingle()
+    : { data: null };
+  const limits = getPlanLimits(
+    owner?.account_type === "couple" ? "couple" : "photographer",
+    normalizePhotographerPlanTier(owner?.plan_tier),
+  );
 
   if (!admin) {
     return {
@@ -589,6 +645,7 @@ export async function createGallerySection(ownerUserId: string, slug: string, na
   if (!event) {
     throw new Error("Event not found.");
   }
+  assertGalleryOpen(event);
 
   const existingSections = await listGallerySections(event.id);
   const { error } = await supabase.from("gallery_sections").insert({
@@ -613,6 +670,7 @@ export async function renameGallerySection(ownerUserId: string, slug: string, se
   if (!event) {
     throw new Error("Event not found.");
   }
+  assertGalleryOpen(event);
 
   const { data: section } = await admin
     .from("gallery_sections")
@@ -641,6 +699,7 @@ export async function deleteGallerySection(ownerUserId: string, slug: string, se
   if (!event) {
     throw new Error("Event not found.");
   }
+  assertGalleryOpen(event);
 
   const { data: section } = await admin
     .from("gallery_sections")
@@ -675,6 +734,7 @@ export async function assignMediaSection(ownerUserId: string, mediaId: string, s
   if (event.owner_user_id !== ownerUserId) {
     throw new Error("Unauthorized.");
   }
+  assertGalleryOpen(event);
 
   if (sectionId) {
     const { data: section } = await admin
@@ -949,18 +1009,18 @@ export async function purgeExpiredEventMedia({
 
   const { data: owners, error: ownersError } = await admin
     .from("users")
-    .select("id, account_type, role, created_at, subscription_status, subscription_external_id");
+    .select("id, account_type, role, created_at, subscription_status, subscription_external_id, subscription_event_at");
   if (ownersError) throw new Error(ownersError.message);
 
   // Anyone who could have something to purge; the exact rule is per event below.
   const candidates = new Map(
     (owners ?? [])
-      .filter((owner) => owner.account_type === "couple" || isNeverPaid(owner))
+      .filter((owner) => owner.account_type === "couple" || isNeverPaid(owner) || subscriptionWindDown(owner) !== null)
       .filter((owner) => owner.role !== "admin")
       .map((owner) => [owner.id as string, owner]),
   );
 
-  const due: { event: EventRecord; purgeAt: Date }[] = [];
+  const due: { event: EventRecord; purgeAt: Date; deleteEvent: boolean }[] = [];
   const ownerIds = [...candidates.keys()];
   for (let i = 0; i < ownerIds.length; i += 200) {
     const { data: events, error } = await admin
@@ -974,7 +1034,9 @@ export async function purgeExpiredEventMedia({
       if (!owner) continue;
       const schedule = retentionSchedule(owner, getRetentionAccessEndsAt(event));
       if (schedule && shouldPurge(schedule, now)) {
-        due.push({ event, purgeAt: schedule.purgeAt });
+        // A photographer whose paid plan ended loses the events too, not just
+        // the files: "everything is deleted" is what they were told.
+        due.push({ event, purgeAt: schedule.purgeAt, deleteEvent: subscriptionWindDown(owner) !== null });
       }
     }
   }
@@ -982,7 +1044,8 @@ export async function purgeExpiredEventMedia({
   const report: { slug: string; ownerUserId: string; purgeAt: string; files: number; bytes: number }[] = [];
   let budget = maxFiles;
 
-  for (const { event, purgeAt } of due) {
+  let eventsDeleted = 0;
+  for (const { event, purgeAt, deleteEvent } of due) {
     if (budget <= 0) break;
 
     // Soft-deleted files too: everything the event still holds in R2 goes.
@@ -992,7 +1055,14 @@ export async function purgeExpiredEventMedia({
       .eq("event_id", event.id)
       .limit(budget);
     if (error) throw new Error(error.message);
-    if (!files || files.length === 0) continue;
+    if (!files || files.length === 0) {
+      if (deleteEvent && !dryRun) {
+        const { error: deleteError } = await admin.from("events").delete().eq("id", event.id);
+        if (deleteError) console.error("[retention] event delete failed", { slug: event.slug, message: deleteError.message });
+        else eventsDeleted += 1;
+      }
+      continue;
+    }
 
     const bytes = files.reduce((sum, file) => sum + Number(file.size_bytes ?? 0), 0);
     report.push({
@@ -1020,6 +1090,7 @@ export async function purgeExpiredEventMedia({
   return {
     dryRun,
     eventsDue: due.length,
+    eventsDeleted,
     events: report.length,
     files: report.reduce((sum, row) => sum + row.files, 0),
     bytes: report.reduce((sum, row) => sum + row.bytes, 0),
@@ -1288,6 +1359,24 @@ export async function verifyGalleryPinAndGrantAccess(event: EventRecord, pin: st
   return true;
 }
 
+/**
+ * Whether the owner's galleries are closed because their paid plan ended more
+ * than SUBSCRIPTION_GRACE_DAYS ago (plan-rules.ts). Visitors and guests then
+ * see a closed gallery; the owner still sees everything in the dashboard.
+ */
+export async function ownerGalleriesClosed(ownerUserId: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return false;
+  const { data } = await admin
+    .from("users")
+    .select("account_type, role, subscription_status, subscription_external_id, subscription_event_at")
+    .eq("id", ownerUserId)
+    .maybeSingle();
+  if (!data) return false;
+  const phase = windDownPhase(subscriptionWindDown(data));
+  return phase === "closed" || phase === "purge";
+}
+
 export async function canViewGallery(event: EventRecord) {
   // An expired gallery is closed to visitors, whatever link or PIN they hold.
   // The gallery page has always said so, but the media APIs did not, so anyone
@@ -1296,6 +1385,9 @@ export async function canViewGallery(event: EventRecord) {
   // more. Owners never reach this: every call site resolves ownership first and
   // short-circuits, so a photographer keeps their own files for ever.
   if (isEventExpired(event)) {
+    return false;
+  }
+  if (await ownerGalleriesClosed(event.owner_user_id)) {
     return false;
   }
 
@@ -1373,7 +1465,18 @@ export function computeTrialState(
   photosUsed: number,
   role?: string,
   subscriptionStatus?: string | null,
+  /** The ended plan's id and end time: the 30 days after it still work. */
+  endedPlan?: { externalId?: string | null; endedAt?: string | null },
 ): TrialState {
+  const graceAfterPlan =
+    windDownPhase(
+      subscriptionWindDown({
+        role,
+        subscription_status: subscriptionStatus,
+        subscription_external_id: endedPlan?.externalId,
+        subscription_event_at: endedPlan?.endedAt,
+      }),
+    ) === "grace";
   // Admins and paid subscribers have no trial restrictions. `past_due` counts
   // as paid: it is Whop's grace period while a failed card is retried, and
   // treating it as an ended trial turned guests away mid-event.
@@ -1381,7 +1484,8 @@ export function computeTrialState(
     role === "admin" ||
     subscriptionStatus === "active" ||
     subscriptionStatus === "trialing" ||
-    subscriptionStatus === "past_due"
+    subscriptionStatus === "past_due" ||
+    graceAfterPlan
   ) {
     return { status: "none", daysLeft: 0, daysUsed: 0, photosUsed, photosLimit: TRIAL_PHOTO_LIMIT };
   }

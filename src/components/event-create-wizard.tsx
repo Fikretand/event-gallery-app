@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { normalizeAccountType } from "@/lib/account";
 import type { Dict, Locale } from "@/lib/i18n/index";
+import { DEFAULT_GALLERY_DURATION, GALLERY_DURATION_MONTHS, type GalleryDuration } from "@/lib/plan-rules";
 import type { AccountType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -53,13 +54,17 @@ export function EventCreateWizard({
 
   const [index, setIndex] = useState(0);
   const [values, setValues] = useState({ title: "", clientName: "", eventDate: "" });
+  const [duration, setDuration] = useState<GalleryDuration>(DEFAULT_GALLERY_DURATION);
+  const durationText = (d: GalleryDuration) => (d === "none" ? w.durationNone : fill(w.durationMonths, { n: d }));
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const step = STEPS[index];
 
   function validate(current: Step): string | null {
     if (current === "title" && !values.title.trim()) return w.titleRequired;
-    if (current === "date" && isCouple && !values.eventDate) return w.dateRequired;
+    // Every event needs its date: the upload windows and the gallery's end
+    // date count from it, so one gallery cannot be reused for the next client.
+    if (current === "date" && !values.eventDate) return w.dateRequired;
     return null;
   }
 
@@ -159,6 +164,28 @@ export function EventCreateWizard({
             onChange={(e) => setValues((v) => ({ ...v, eventDate: e.target.value }))}
             className={cn(bigField, "mt-[var(--space-lg)]")}
           />
+          {!isCouple ? (
+            <fieldset className="mt-[var(--space-xl)]">
+              <legend className="font-semibold text-ink">{w.durationQuestion}</legend>
+              <p className="mt-1 text-sm text-ink-2">{w.durationHelp}</p>
+              <input type="hidden" name="galleryDuration" value={String(duration)} />
+              <div className="mt-[var(--space-md)] grid gap-2 sm:grid-cols-2">
+                {[...GALLERY_DURATION_MONTHS, "none" as const].map((option) => (
+                  <label key={option} className="check-row">
+                    <input
+                      type="radio"
+                      name="galleryDurationChoice"
+                      value={String(option)}
+                      checked={duration === option}
+                      onChange={() => setDuration(option)}
+                    />
+                    <span>{durationText(option)}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="meta mt-[var(--space-md)]">{w.windowsNote}</p>
+            </fieldset>
+          ) : null}
           {isCouple ? (
             <div className="notice notice-info mt-[var(--space-lg)]">
               {f.couplePlanNote}
@@ -176,6 +203,7 @@ export function EventCreateWizard({
               { label: f.titleLabel, value: values.title, step: 0 },
               { label: isCouple ? f.clientNameLabelCouple : f.clientNameLabelPhotographer, value: values.clientName, step: 1 },
               { label: f.eventDateLabel, value: values.eventDate ? shortDate(values.eventDate, locale) : "", step: 2 },
+              ...(isCouple ? [] : [{ label: w.durationLabel, value: durationText(duration), step: 2 }]),
             ].map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-4 border-b border-rule py-3">
                 <dt className="text-sm text-ink-2">{row.label}</dt>
@@ -200,7 +228,11 @@ export function EventCreateWizard({
       ) : null}
       {state?.error ? (
         <p role="alert" className="notice notice-error mt-[var(--space-md)]">
-          {state.error}
+          {state.error === "EVENT_DATE_REQUIRED"
+            ? w.errorDateRequired
+            : state.error.startsWith("EVENT_LIMIT:")
+              ? fill(w.errorEventLimit, { limit: state.error.slice("EVENT_LIMIT:".length) })
+              : state.error}
         </p>
       ) : null}
 

@@ -28,7 +28,7 @@ async function getUserDetail(id: string) {
 
   if (!userData) return null;
   const user = userData as UserRecord;
-  const trial = computeTrialState(user.created_at, user.plan_tier, photosUsed, user.role, user.subscription_status);
+  const trial = computeTrialState(user.created_at, user.plan_tier, photosUsed, user.role, user.subscription_status, { externalId: user.subscription_external_id, endedAt: user.subscription_event_at });
 
   return { user, events, photosUsed, usage, trial };
 }

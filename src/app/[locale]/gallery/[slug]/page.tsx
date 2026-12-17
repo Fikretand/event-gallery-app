@@ -10,6 +10,7 @@ import {
   getEventCoverMap,
   getPublicEventBySlug,
   isEventExpired,
+  ownerGalleriesClosed,
   listEventMedia,
   listGallerySections,
 } from "@/lib/events";
@@ -63,7 +64,7 @@ export default async function GalleryPage({
   const root = cn(instrumentSans.variable, "gallery-otisak min-h-dvh bg-paper text-ink");
 
   // Closed galleries: the title, why, and who can help. Nothing to do here.
-  if (event.status === "archived" || isEventExpired(event)) {
+  if (event.status === "archived" || isEventExpired(event) || (await ownerGalleriesClosed(event.owner_user_id))) {
     return (
       <main className={root}>
         <ClosedScreen
