@@ -410,6 +410,25 @@ export async function scheduleWhopMembershipPlan(membershipId: string, planId: s
 }
 
 /**
+ * Cancel at the end of the paid period (`true`), or take that back (`false`).
+ * The member keeps everything until the period ends; the wind-down in
+ * plan-rules.ts starts from there.
+ */
+export async function setWhopCancelAtPeriodEnd(membershipId: string, cancel: boolean) {
+  return whopRequest<{ id: string }>(`/memberships/${encodeURIComponent(membershipId)}`, {
+    method: "PATCH",
+    body: { cancel_at_period_end: cancel },
+  });
+}
+
+/** Whop's machine-readable refusal code from a whopRequest error, if any. */
+export function whopErrorCode(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : String(error);
+  const match = message.match(/"code"\s*:\s*"([a-z0-9_]+)"/i);
+  return match ? match[1] : null;
+}
+
+/**
  * Create a LemonSqueezy hosted checkout and return its URL.
  * Throws "PAYMENTS_NOT_CONFIGURED" / "PLAN_VARIANT_NOT_CONFIGURED" when dormant.
  */

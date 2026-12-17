@@ -23,6 +23,7 @@ import { currentOffer } from "@/lib/offer-current";
 import { formatBam } from "@/lib/pricing";
 import { formatDate } from "@/lib/utils";
 import { BillingPlans } from "./billing-plans";
+import { SubscriptionActions } from "./subscription-actions";
 import { CoupleCheckoutButton } from "./couple-checkout-button";
 
 export async function DashboardBilling({
@@ -166,12 +167,31 @@ export async function DashboardBilling({
           {canManage && (
             <div className="w-full">
               {subscriptionNote ? <p className="text-sm text-ink-2">{subscriptionNote}</p> : null}
-              {/* A route handler that redirects off-site: a full page load, not a client navigation. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a href="/api/billing/manage" className="btn btn-secondary btn-sm mt-2">
-                {b.manageSubscription}
-              </a>
-              <p className="meta mt-1">{b.manageHint}</p>
+              {/* Cancel and resume happen here; only a failed card still needs Whop's page. */}
+              <SubscriptionActions
+                canceling={Boolean(membership?.cancelAtPeriodEnd)}
+                strings={{
+                  cancel: b.cancelSubscription,
+                  cancelTitle: b.cancelTitle,
+                  cancelBody: periodEnd ? t(b.cancelBody, { date: periodEnd }) : b.cancelBodyNoDate,
+                  cancelConfirm: b.cancelConfirm,
+                  keep: b.cancelKeep,
+                  resume: b.resumeSubscription,
+                  canceled: b.cancelDone,
+                  resumed: b.resumeDone,
+                  failed: b.cancelFailed,
+                  working: b.cancelWorking,
+                }}
+              />
+              {isPastDue ? (
+                <>
+                  {/* A route handler that redirects off-site: a full page load, not a client navigation. */}
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                  <a href="/api/billing/manage" className="link mt-2 inline-flex text-sm">
+                    {b.updateCard}
+                  </a>
+                </>
+              ) : null}
             </div>
           )}
           {trial?.status === "active" && !isActiveSub && !isAdmin && (
