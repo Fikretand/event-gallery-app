@@ -110,6 +110,16 @@ WeTransfer, Google Drive / Google Photos dijeljeni album, WhatsApp grupa „Slik
 Fotograf koji se žali na WeTransfer ili Drive je odličan lead; fotograf koji već prodaje vlastitu
 platformu za galerije nije (osim kao partner).
 
+**Regionalni konkurenti** (pretraga 2026-12-17; cijene i uslovi su sa njihovih stranica, nisu
+provjereni): BiH: SvadbaQR (svadbaqr.ba), vjencanje.ba. HR: Moj dan (mojdan.com.hr), QR Memories
+(qrmemories.photo, od 50 do 300 €), xtwo.events (besplatno 7 dana, 200 MB), Reci Da
+(digitalnepozivnice.hr, u paketu od 149 €). SRB: DajFotke, Moj trenutak (7 dana besplatno),
+WeddList (besplatno), Snapeen, DodajUspomenu (osnovni plan: 7 slika po gostu, 30 dana), QRfoto
+(od 35 €, 3 mjeseca), Foto Trezor, Naši momenti. Gotovo svi kažu „bez aplikacije i registracije“,
+pa to nije razlika. Razlike koje Confetti stvarno ima: fotograf i parovi u istoj galeriji,
+odobravanje prije prikaza, prikaz uživo na ekranu, video poruke, PIN, štampana kartica na
+stalku, i čuvanje (provjeri `constants.ts`). Ne tvrdi da je neko od njih gori bez dokaza.
+
 ### Primjeri upita (put A, web pretraga)
 
 ```

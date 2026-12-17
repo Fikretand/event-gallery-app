@@ -25,6 +25,15 @@ citat o problemu nije lead, nego samo adresa; takve ne dodaji.
 Cilj po pokretanju u aplikaciji: dok ne bude 50 upotrebljivih nalaza ili dok se upiti ne
 potroše. Upite šalji paralelno gdje može.
 
+**Ograničenje za segment `par` (provjereno 2026-12-17):** web pretraga ne vidi Facebook grupe,
+komentare na Instagramu ni TikToku, a baš tu parovi pitaju. Na forum.hr i Redditu nema svježih
+pitanja, a upiti vraćaju samo stranice konkurencije. Za parove zato radi ovo:
+1. Vlasnik u Facebook grupama za vjenčanja (prijavljen, svojim nalogom) traži unutar grupe
+   fraze iz `references/confetti.md` i šalje Claudeu tekst objave + link (ili screenshot).
+2. Claude za svaku provjeri da je pitanje stvarno, upiše je u CSV (`segment = par`, samo link,
+   citat, datum) i napiše odgovor po šablonu.
+3. Ili Apify (put B) na hashtagovima i TikTok pretrazi, pa filtrirani komentari.
+
 ### Put B: Apify (Claude Code, hiljade objava)
 
 Ako postoje `APIFY_TOKEN` i mreža prema `api.apify.com`:
