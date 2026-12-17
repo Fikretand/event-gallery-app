@@ -311,7 +311,16 @@ export async function setShopOrderStatusAction(orderId: string, status: ShopOrde
 
   const { error } = await admin
     .from("shop_orders")
-    .update({ status, stock_reserved: order.product_id ? reserved : false, updated_at: new Date().toISOString() })
+    .update({
+      status,
+      stock_reserved: order.product_id ? reserved : false,
+      // Cash on delivery is paid to the courier on delivery: a delivered COD
+      // order no longer reads "unpaid" in the totals.
+      ...(status === "delivered" && order.payment_method === "cod" && order.payment_status === "unpaid"
+        ? { payment_status: "paid" }
+        : {}),
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", orderId);
   if (error) throw new Error(error.message);
   revalidateShop();
