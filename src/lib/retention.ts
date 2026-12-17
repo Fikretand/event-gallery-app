@@ -1,4 +1,5 @@
 import { TRIAL_DURATION_DAYS } from "@/lib/constants";
+import { subscriptionWindDown } from "@/lib/plan-rules";
 
 /**
  * When an event's files leave R2 for good.
@@ -12,7 +13,9 @@ import { TRIAL_DURATION_DAYS } from "@/lib/constants";
  * the deletion can never disagree.
  *
  * Paying photographers are never in scope: they pay for their storage and their
- * quota already bounds it. Neither are admins.
+ * quota already bounds it. Neither are admins. A photographer whose paid plan
+ * ended is: their files and events go SUBSCRIPTION_PURGE_DAYS after the end
+ * (plan-rules.ts), unless they pay again first.
  */
 
 /** Days a closed One Event gallery keeps its files: the owner can still download. */
@@ -30,6 +33,7 @@ export type RetentionOwner = {
   created_at: string;
   subscription_status?: string | null;
   subscription_external_id?: string | null;
+  subscription_event_at?: string | null;
 };
 
 export type RetentionSchedule = {
@@ -82,7 +86,11 @@ export function retentionSchedule(owner: RetentionOwner, coupleAccessEndsAt: str
     return coupleAccessEndsAt ? coupleSchedule(coupleAccessEndsAt) : null;
   }
 
-  return isNeverPaid(owner) ? unpaidTrialSchedule(owner.created_at) : null;
+  if (isNeverPaid(owner)) return unpaidTrialSchedule(owner.created_at);
+
+  // A paid plan that ended: the notice runs from the end, deletion at day 90.
+  const windDown = subscriptionWindDown(owner);
+  return windDown ? { noticeFrom: windDown.endedAt, purgeAt: windDown.purgeAt } : null;
 }
 
 export function shouldPurge(schedule: RetentionSchedule | null, now: Date = new Date()) {

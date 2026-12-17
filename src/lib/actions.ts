@@ -26,6 +26,7 @@ import {
   WEAK_PASSWORD,
 } from "@/lib/password-policy";
 import { readOfferCode } from "@/lib/offer-cookie";
+import { galleryEndsAt, isGalleryClosed, parseGalleryDuration } from "@/lib/plan-rules";
 
 const GALLERY_PIN_WRONG = "GALLERY_PIN_WRONG";
 const GALLERY_PIN_RATE_LIMITED = "GALLERY_PIN_RATE_LIMITED";
@@ -33,6 +34,7 @@ import {
   createEvent,
   createGallerySection,
   deleteGallerySection,
+  eventHasGuestUploads,
   getAccountUsage,
   getCoupleAccessEndsAt,
   getOwnerEventBySlug,
@@ -233,21 +235,23 @@ export async function createEventAction(_: { error?: string } | undefined | void
     } else {
       const usage = await getAccountUsage(user.id);
       if (usage.remainingEventSlots <= 0) {
-        throw new Error(`Your current plan includes up to ${usage.activeEventLimit} active events. Archive or delete one before creating another.`);
+        // A code, so the wizard says it in the reader's language.
+        throw new Error(`EVENT_LIMIT:${usage.activeEventLimit}`);
       }
     }
+    // Every event needs a date: the upload windows and the gallery's end date
+    // count from it (plan-rules.ts).
     const eventDate = String(formData.get("eventDate") ?? "");
-    if (accountType === "couple" && !eventDate) {
-      throw new Error("Event date is required for the One Wedding plan.");
+    if (!eventDate) {
+      throw new Error("EVENT_DATE_REQUIRED");
     }
-    const expiresAtInput = String(formData.get("expiresAt") ?? "");
     const expiresAt =
       accountType === "couple"
-        ? validateCoupleExpiry(expiresAtInput || undefined, getCoupleAccessEndsAt({
+        ? validateCoupleExpiry(undefined, getCoupleAccessEndsAt({
             created_at: new Date().toISOString(),
-            event_date: eventDate || null,
+            event_date: eventDate,
           }))
-        : expiresAtInput || undefined;
+        : (galleryEndsAt(eventDate, parseGalleryDuration(formData.get("galleryDuration"))) ?? undefined);
 
     slug = await createEvent({
       ownerUserId: user.id,
@@ -567,6 +571,9 @@ export async function updateEventCopyAction(slug: string, formData: FormData) {
   if (!event) {
     return { error: "EVENT_NOT_FOUND" as const };
   }
+  if (isGalleryClosed(event)) {
+    return { error: "EVENT_CLOSED" as const };
+  }
 
   const raw: Record<string, unknown> = {};
   for (const field of COPY_FIELDS) {
@@ -619,10 +626,30 @@ export async function updateEventAction(
 
     const accountType = await getAccountTypeForUser(supabase, user.id, user.user_metadata?.account_type);
     const eventDate = String(formData.get("eventDate") ?? "") || existingEvent.event_date || "";
-    if (accountType === "couple" && !eventDate) {
-      throw new Error("Event date is required for the One Wedding plan.");
+    if (!eventDate) {
+      throw new Error("EVENT_DATE_REQUIRED");
+    }
+    // Once guests have sent photos the date is fixed: the upload windows count
+    // from it, and moving it is how one gallery would be reused for the next
+    // client's event.
+    if (existingEvent.event_date && eventDate.slice(0, 10) !== existingEvent.event_date.slice(0, 10)) {
+      if (await eventHasGuestUploads(existingEvent.id)) {
+        throw new Error("EVENT_DATE_LOCKED");
+      }
     }
     const expiresAtInput = String(formData.get("expiresAt") ?? "");
+    // A closed gallery is read-only; the one change it takes is a new end date
+    // in the future, which reopens it, and an open gallery needs a free slot.
+    if (accountType !== "couple" && isGalleryClosed(existingEvent)) {
+      const reopensTo = expiresAtInput ? new Date(expiresAtInput) : null;
+      if (reopensTo && reopensTo.getTime() <= Date.now()) {
+        throw new Error("EVENT_CLOSED");
+      }
+      const usage = await getAccountUsage(user.id);
+      if (usage.remainingEventSlots <= 0) {
+        throw new Error(`EVENT_LIMIT:${usage.activeEventLimit}`);
+      }
+    }
     const coupleMaxAccessEndsAt =
       accountType === "couple"
         ? getCoupleAccessEndsAt({

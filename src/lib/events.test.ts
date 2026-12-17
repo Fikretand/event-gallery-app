@@ -115,14 +115,14 @@ describe("couple plan windows", () => {
     ).toBe("2026-02-20T12:00:00.000Z");
   });
 
-  it("calculates 90 days of gallery access from the event date when it exists", () => {
+  it("calculates six months (183 days) of gallery access from the event date when it exists", () => {
     expect(
       getCoupleAccessEndsAt({
         ...baseEvent,
         created_at: "2026-01-01T12:00:00.000Z",
         event_date: "2026-02-10",
       }),
-    ).toBe("2026-05-11T00:00:00.000Z");
+    ).toBe("2026-08-12T00:00:00.000Z");
   });
 
   it("falls back to creation time when no event date exists", () => {
@@ -132,7 +132,7 @@ describe("couple plan windows", () => {
         created_at: "2026-01-01T12:00:00.000Z",
         event_date: null,
       }),
-    ).toBe("2026-04-01T12:00:00.000Z");
+    ).toBe("2026-07-03T12:00:00.000Z");
   });
 
   it("marks the guest upload window closed after the event-date window for couple events", () => {

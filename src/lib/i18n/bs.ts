@@ -451,8 +451,8 @@ export const dict: Dict = {
       events: "Događaji",
       slotsLeft: "Slobodno mjesta: {{n}}",
       plan: "Plan",
-      planProDesc: "25 aktivnih događaja, 500 GB prostora",
-      planSoloDesc: "5 aktivnih događaja, 100 GB prostora",
+      planProDesc: "25 otvorenih galerija, 1 TB prostora",
+      planSoloDesc: "5 otvorenih galerija, 200 GB prostora",
       managePlan: "Upravljaj planom",
       noEvents: "Još nema događaja",
       noEventsBody: "Kreiraj prvi događaj – dobiješ QR kod, link preko kojeg gosti šalju fotografije i privatnu galeriju.",
@@ -469,6 +469,8 @@ export const dict: Dict = {
         "Galerija je zatvorena za goste. Do tog datuma fotografije i video i dalje vidite ovdje i možete ih preuzeti – nakon toga se brišu i ne mogu se vratiti.",
       trialBody:
         "Proba je istekla, a plan nije izabran. Ako ga ne izaberete do tog datuma, fotografije i video s vaših događaja se brišu i ne mogu se vratiti.",
+      lapsedBody:
+        "Pretplata je završila. 30 dana od kraja sve radi, zatim se galerije zatvaraju za klijente i goste. Ako ne obnoviš plan do datuma brisanja, sve fotografije, video i događaji se trajno brišu. Do tada sve možeš preuzeti.",
       openGallery: "Preuzmi fajlove",
     },
     event: {
@@ -640,7 +642,8 @@ export const dict: Dict = {
       openGuestUploadPage: "Otvori stranicu za goste",
       openClientGallery: "Otvori galeriju klijenta",
       openPrivateGallery: "Otvori privatnu galeriju",
-      eventExpired: "Ovaj događaj je istekao. Prijenosi gostiju i pristup galeriji klijenta su blokirani dok ne produžiš datum isteka.",
+      eventExpired: "Galerija je zatvorena: klijent i gosti je ne vide, a ona više ne zauzima mjesto u tvom planu. Možeš je pregledati, preuzeti ili obrisati. Da je ponovo otvoriš, postavi novi rok u Postavkama (treba slobodno mjesto u planu).",
+      ownerUploadsUntil: "Tvoji fajlovi do: {{date}}",
       eventExpiredCouple: "Ovaj događaj je istekao. Prijenosi gostiju i pristup privatnoj galeriji su blokirani dok ne produžiš datum isteka.",
       coverImageHint: "Postavi naslovnu sliku u Galery manageru – lakše prepoznaš događaj na prvi pogled.",
       coverImageHintCouple: "Postavi naslovnu sliku – lakše prepoznaš svoj događaj na prvi pogled.",
@@ -698,7 +701,7 @@ export const dict: Dict = {
         introPhotographer: "Podesi pravila prijenosa jednom, pa podijeli link za goste i galeriju klijenta.",
         introCouple: "Podesi pravila privatnosti jednom, pa sa svima podijeli link za goste i privatnu galeriju.",
         couplePlanNote:
-          "Tvoj jednokratni plan uključuje jedan događaj, 30 dana prijenosa od strane gostiju od datuma događaja i do 90 dana pristupa privatnoj galeriji od datuma događaja.",
+          "Tvoj jednokratni plan uključuje jedan događaj, 30 dana prijenosa od strane gostiju od datuma događaja i 6 mjeseci pristupa privatnoj galeriji od datuma događaja.",
         couplePlanNoteSub: "Naknadna izmjena datuma događaja pomjera ove rokove da prate novi datum događaja.",
         titleLabel: "Naziv događaja",
         titlePlaceholderPhotographer: "Vjenčanje Lejla & Amar",
@@ -711,7 +714,7 @@ export const dict: Dict = {
         eventDateHintCouple:
           "Obavezno za ovaj plan kako bi rokovi za prijenos i pristup pratili datum događaja.",
         privateAccessTitle: "Pristup privatnoj galeriji",
-        privateAccessBody: "Automatski upravljano tvojim planom do 90 dana od datuma događaja.",
+        privateAccessBody: "Automatski upravljano tvojim planom 6 mjeseci od datuma događaja.",
         expiresLabel: "Ističe",
         expiresHint: "Nakon isteka, prijenos i pristup galeriji su blokirani.",
         uploadPinLabel: "PIN za prijenos",
@@ -741,13 +744,21 @@ export const dict: Dict = {
         clientQuestionCouple: "Čiji je ovo dan?",
         clientHelp: "Imena mladenaca ili slavljenika. Može i kasnije.",
         dateQuestion: "Kada je događaj?",
-        dateHelpPhotographer: "Nije obavezno, ali pomaže da se snađete među događajima.",
+        dateHelpPhotographer: "Od datuma se računa koliko dugo gosti mogu slati slike i do kada je galerija otvorena.",
         reviewTitle: "Sve je spremno.",
         reviewEmpty: "nije upisano",
         change: "Promijeni",
         settingsNote: "PIN za galeriju i za slanje, video gostiju i ostala pravila podešavate kasnije u Postavkama događaja.",
         titleRequired: "Upišite naziv događaja.",
         dateRequired: "Izaberite datum događaja.",
+        durationQuestion: "Koliko dugo je galerija otvorena za klijenta?",
+        durationHelp: "Računa se od datuma događaja. Otvorena galerija zauzima jedno mjesto u tvom planu, a kad se zatvori, mjesto se oslobađa. Rok možeš pomjeriti u postavkama.",
+        durationMonths: "{{n}} mj. nakon događaja",
+        durationNone: "Bez roka (dok traje pretplata)",
+        durationLabel: "Galerija otvorena",
+        windowsNote: "Gosti šalju slike do 30 dana nakon događaja, a ti dodaješ svoje do 90 dana nakon događaja.",
+        errorEventLimit: "Tvoj plan dozvoljava {{limit}} otvorenih galerija. Zatvori ili obriši jednu, ili pređi na Pro.",
+        errorDateRequired: "Izaberite datum događaja.",
       },
     },
     settings: {
@@ -768,6 +779,11 @@ export const dict: Dict = {
       privateAccessBody: "Automatski upravljano tvojim planom i trenutno ističe {{end}}.",
       privateAccessFallback: "datumom isteka plana",
       expiresLabel: "Ističe",
+      expiresHintPhotographer: "Do kada je galerija otvorena za klijenta. Prazno znači bez roka. Kad rok prođe, galerija se zatvara i oslobađa mjesto u planu.",
+      errorDateRequired: "Datum događaja je obavezan.",
+      errorDateLocked: "Datum se ne može mijenjati nakon što su gosti poslali prve slike.",
+      errorClosed: "Galerija je zatvorena. Da je ponovo otvoriš, postavi rok u budućnosti.",
+      errorEventLimit: "Tvoj plan dozvoljava {{limit}} otvorenih galerija. Zatvori ili obriši jednu, ili pređi na Pro.",
       uploadPinLabel: "PIN za prijenos",
       galleryPinLabel: "PIN galerije",
       pinKeepPlaceholder: "Ostavi prazno da zadržiš trenutni PIN",
@@ -839,13 +855,13 @@ export const dict: Dict = {
     },
     billingPlans: {
       soloFeatures: [
-        "Do 5 događaja istovremeno",
-        "100 GB prostora",
+        "Do 5 otvorenih galerija istovremeno",
+        "200 GB prostora",
         "Gosti skeniraju QR i pošalju fotografije i video",
         "Privatna galerija sa PIN-om",
         "Preuzimanje svega kao ZIP",
       ],
-      proFeatures: ["Sve što ima Solo", "Do 25 događaja istovremeno", "500 GB prostora"],
+      proFeatures: ["Sve što ima Solo", "Do 25 otvorenih galerija istovremeno", "1 TB prostora"],
       yearly: "Godišnje, ušteda ~20%",
       monthly: "Mjesečno",
       mostPopular: "Najpopularnije",
@@ -1065,7 +1081,7 @@ export const dict: Dict = {
         "Sekcije u galeriji",
         "Preuzimanje svega kao ZIP",
         "Gosti mogu slati 30 dana",
-        "90 dana pristupa galeriji",
+        "6 mjeseci pristupa galeriji",
       ],
       buyOneEvent: "Kupi Jedan događaj, {{price}}",
       checkoutOpening: "Otvaram plaćanje…",
@@ -1214,8 +1230,8 @@ export const dict: Dict = {
           "Za fotografe koji vode nekoliko događaja istovremeno – privatna isporuka klijentima i slike gostiju na jednom mjestu.",
         ctaLabel: "Počni besplatno kao fotograf",
         features: [
-          "Do 5 događaja istovremeno",
-          "100 GB prostora",
+          "Do 5 otvorenih galerija istovremeno",
+          "200 GB prostora",
           "Gosti skeniraju QR i pošalju fotografije i video",
           "Privatna galerija sa PIN-om",
           "Sekcije u galeriji i moderacija",
@@ -1233,8 +1249,8 @@ export const dict: Dict = {
         ctaLabel: "Počni besplatno kao fotograf",
         features: [
           "Sve što ima Solo",
-          "Do 25 događaja istovremeno",
-          "500 GB prostora",
+          "Do 25 otvorenih galerija istovremeno",
+          "1 TB prostora",
         ],
       },
     ],
@@ -1253,7 +1269,7 @@ export const dict: Dict = {
         "Sekcije galerije (Ceremonija, Recepcija…)",
         "Preuzimanje svega kao ZIP",
         "Gosti mogu slati 30 dana",
-        "90 dana pristupa galeriji",
+        "6 mjeseci pristupa galeriji",
       ],
     },
     photographerBenefits: [
@@ -1313,7 +1329,7 @@ export const dict: Dict = {
       {
         question: "Koliko dugo je galerija dostupna?",
         answer:
-          "Kod plana za jedan događaj gosti šalju slike 30 dana, a galerija je otvorena 90 dana. Kad se zatvori, ti još {{graceDays}} dana vidiš sve u svom panelu i preuzmeš kao ZIP – nakon toga se fajlovi trajno brišu. Fotografi s pretplatom sami biraju datum isteka i njihovi fajlovi se ne brišu.",
+          "Kod plana za jedan događaj gosti šalju slike 30 dana, a galerija je otvorena 6 mjeseci. Kad se zatvori, ti još {{graceDays}} dana vidiš sve u svom panelu i preuzmeš kao ZIP – nakon toga se fajlovi trajno brišu. Fotografi s pretplatom sami biraju koliko je svaka galerija otvorena; fajlovi se čuvaju dok traje pretplata. Ako pretplata završi, galerije se zatvaraju nakon 30 dana, a sve se briše nakon 90 dana, osim ako je obnove ranije.",
       },
       {
         question: "Mogu li preuzeti sve fotografije u punoj kvaliteti?",
@@ -1606,7 +1622,7 @@ export const dict: Dict = {
             {
               question: "Koliko dugo linkovi rade?",
               answer:
-                "Kod plana Jedan događaj gosti šalju 30 dana, a galerija ostaje dostupna 90 dana od događaja. Fotografi sa pretplatom sami određuju datum isteka za svaki događaj.",
+                "Kod plana Jedan događaj gosti šalju 30 dana, a galerija ostaje dostupna 6 mjeseci od događaja. Fotografi sa pretplatom sami određuju koliko je svaka galerija otvorena.",
             },
             {
               question: "Mijenja li se link ako preimenujem događaj?",
@@ -1727,7 +1743,7 @@ export const dict: Dict = {
     forCouples: {
       title: "Za parove i organizatore",
       description:
-        "Vaši gosti snime ono što vi nikad nećete vidjeti. Jedan QR kod sve to sakupi u privatnu galeriju koja vam ostaje 90 dana. 79 KM, plaćeno jednom.",
+        "Vaši gosti snime ono što vi nikad nećete vidjeti. Jedan QR kod sve to sakupi u privatnu galeriju koja vam ostaje 6 mjeseci. 79 KM, plaćeno jednom.",
     },
     getStarted: {
       title: "Kako početi",
@@ -2010,6 +2026,7 @@ export const dict: Dict = {
       UPLOADS_DISABLED: "Organizator je isključio slanje fotografija za ovaj događaj.",
       RATE_LIMITED: "Previše pokušaja zaredom. Sačekajte minut pa pokušajte ponovo.",
       WRONG_PIN: "PIN nije tačan. Provjerite ga s organizatorom.",
+      HOST_PLAN_ENDED: "Ovaj događaj je zatvoren. Javite se organizatoru.",
       HOST_TRIAL_ENDED: "Organizatoru je istekla besplatna proba. Javite mu se.",
       HOST_TRIAL_LIMIT: "Organizator je dostigao limit besplatne probe. Javite mu se.",
       HOST_STORAGE_FULL: "Za ovaj događaj više nema prostora. Javite se organizatoru.",

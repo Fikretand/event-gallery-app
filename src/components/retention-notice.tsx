@@ -18,7 +18,7 @@ export function RetentionNotice({
   cta,
 }: {
   schedule: RetentionSchedule | null;
-  kind: "couple" | "trial";
+  kind: "couple" | "trial" | "lapsed";
   strings: Dict["dashboard"]["retention"];
   locale: Locale;
   href?: string;
@@ -44,7 +44,7 @@ export function RetentionNotice({
             : t(strings.title, { date })}
         </p>
         <p className="mt-1 text-sm leading-6 text-ink-2">
-          {kind === "couple" ? strings.coupleBody : strings.trialBody}
+          {kind === "couple" ? strings.coupleBody : kind === "lapsed" ? strings.lapsedBody : strings.trialBody}
           {notice.urgent ? ` (${date})` : null}
         </p>
       </div>

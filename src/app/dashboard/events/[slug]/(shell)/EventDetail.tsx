@@ -21,6 +21,7 @@ import { getDictionary, localePrefix, t, type Locale } from "@/lib/i18n/index";
 import { enrichMediaWithUrls } from "@/lib/media";
 import { countReportsByMedia } from "@/lib/media-reports";
 import { retentionSchedule } from "@/lib/retention";
+import { guestUploadEndsAt, ownerUploadEndsAt } from "@/lib/plan-rules";
 import { cn, formatBytes, formatDate, statusBadgeClass } from "@/lib/utils";
 
 /**
@@ -73,6 +74,13 @@ export async function EventDetail({ locale, slug }: { locale: Locale; slug: stri
     t(e.eventDate, { date: formatDate(event.event_date?.slice(0, 10), locale, d.eventList.notSet) }),
     t(e.expires, { date: formatDate(event.expires_at, locale, d.eventList.notSet) }),
     ...(coupleUploadEndsAt ? [t(e.guestUploadsUntil, { date: formatDate(coupleUploadEndsAt, locale) })] : []),
+    // A photographer's windows count from the event date (plan-rules.ts).
+    ...(!isCouple
+      ? [
+          t(e.guestUploadsUntil, { date: formatDate(guestUploadEndsAt(event).toISOString(), locale) }),
+          t(e.ownerUploadsUntil, { date: formatDate(ownerUploadEndsAt(event).toISOString(), locale) }),
+        ]
+      : []),
   ];
 
   return (

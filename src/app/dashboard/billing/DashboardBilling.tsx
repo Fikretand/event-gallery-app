@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardHeader } from "@/components/dashboard-header";
@@ -87,7 +86,7 @@ export async function DashboardBilling({
         ? t(b.scheduledSwitch, { date: periodEnd, name: scheduledPlan.plan === "pro" ? "Pro" : "Solo" })
         : t(b.renewsOn, { date: periodEnd });
   const trial = profile
-    ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status)
+    ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status, { externalId: profile.subscription_external_id, endedAt: profile.subscription_event_at })
     : null;
 
   if (isCouple && isActiveSub) redirect(`${prefix}/dashboard/couple`);

@@ -79,3 +79,24 @@ describe("photographers", () => {
     expect(retentionSchedule({ ...couple, role: "admin" }, "2026-01-01T00:00:00Z")).toBeNull();
   });
 });
+
+describe("a photographer whose paid plan ended", () => {
+  const lapsed = {
+    account_type: "photographer",
+    role: "photographer",
+    created_at: "2025-01-01T00:00:00.000Z",
+    subscription_status: "canceled",
+    subscription_external_id: "mem_1",
+    subscription_event_at: "2026-03-01T00:00:00.000Z",
+  };
+
+  it("loses files and events 90 days after the end, warned from the end on", () => {
+    const schedule = retentionSchedule(lapsed, null);
+    expect(schedule?.noticeFrom.toISOString()).toBe("2026-03-01T00:00:00.000Z");
+    expect(schedule?.purgeAt.toISOString()).toBe("2026-05-30T00:00:00.000Z");
+  });
+
+  it("keeps everything once they pay again", () => {
+    expect(retentionSchedule({ ...lapsed, subscription_status: "active" }, null)).toBeNull();
+  });
+});

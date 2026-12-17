@@ -60,7 +60,7 @@ export function EventSettingsForm({
           name="eventDate"
           type="date"
           defaultValue={event.event_date ? event.event_date.slice(0, 10) : ""}
-          required={isCouple}
+          required
           hint={isCouple ? s.eventDateHintCouple : undefined}
         />
         {isCouple ? (
@@ -77,6 +77,7 @@ export function EventSettingsForm({
             type="datetime-local"
             defaultValue={event.expires_at ? event.expires_at.slice(0, 16) : ""}
             max={expiresAtMax}
+            hint={s.expiresHintPhotographer}
           />
         )}
         <Input label={s.uploadPinLabel} name="uploadPin" placeholder={s.pinKeepPlaceholder} />
@@ -154,7 +155,19 @@ export function EventSettingsForm({
           {isCouple ? s.requirePinGalleryCouple : s.requirePinGalleryPhotographer}
         </label>
 
-        {state?.error ? <div role="alert" className="notice notice-error md:col-span-2">{state.error}</div> : null}
+        {state?.error ? (
+          <div role="alert" className="notice notice-error md:col-span-2">
+            {state.error === "EVENT_DATE_REQUIRED"
+              ? s.errorDateRequired
+              : state.error === "EVENT_DATE_LOCKED"
+                ? s.errorDateLocked
+                : state.error === "EVENT_CLOSED"
+                  ? s.errorClosed
+                  : state.error.startsWith("EVENT_LIMIT:")
+                    ? t(s.errorEventLimit, { limit: state.error.slice("EVENT_LIMIT:".length) })
+                    : state.error}
+          </div>
+        ) : null}
         {!state?.error && (state || saved) ? (
           <div role="status" className="notice notice-success md:col-span-2">
             {isCouple ? s.savedCouple : s.savedPhotographer}

@@ -448,8 +448,8 @@ export const dict: Dict = {
       events: "Events",
       slotsLeft: "{{n}} active slots left",
       plan: "Plan",
-      planProDesc: "25 active events, 500 GB storage",
-      planSoloDesc: "5 active events, 100 GB storage",
+      planProDesc: "25 open galleries, 1 TB storage",
+      planSoloDesc: "5 open galleries, 200 GB storage",
       managePlan: "Manage plan",
       noEvents: "No events yet",
       noEventsBody: "Create your first event to generate guest upload links, a QR code, and a private gallery.",
@@ -466,6 +466,8 @@ export const dict: Dict = {
         "The gallery is closed to guests. Until that date you can still see the photos and videos here and download them – after that they are deleted and cannot be restored.",
       trialBody:
         "Your trial has ended and no plan was chosen. If you don't choose one by that date, the photos and videos from your events are deleted and cannot be restored.",
+      lapsedBody:
+        "Your subscription has ended. Everything works for 30 days after the end, then your galleries close to clients and guests. If you do not renew by the deletion date, every photo, video and event is deleted for good. Until then you can download everything.",
       openGallery: "Download your files",
     },
     event: {
@@ -637,7 +639,8 @@ export const dict: Dict = {
       openGuestUploadPage: "Open guest upload page",
       openClientGallery: "Open client gallery",
       openPrivateGallery: "Open private gallery",
-      eventExpired: "This event is expired. Guest uploads and client gallery access are blocked until you extend the expiry date.",
+      eventExpired: "This gallery is closed: your client and guests cannot see it, and it no longer takes a slot in your plan. You can view, download or delete it. To reopen it, set a new end date in Settings (a free slot is needed).",
+      ownerUploadsUntil: "Your files until: {{date}}",
       eventExpiredCouple: "This event is expired. Guest uploads and private gallery access are blocked until you extend the expiry date.",
       coverImageHint: "Set a cover image from Gallery manager to make this event easier to recognize at a glance.",
       coverImageHintCouple: "Set a cover image to make your event easier to recognize at a glance.",
@@ -695,7 +698,7 @@ export const dict: Dict = {
         introPhotographer: "Set the upload rules once, then share the guest upload link and client gallery.",
         introCouple: "Set the privacy rules once, then share the guest upload link and private gallery with everyone.",
         couplePlanNote:
-          "Your one-time plan includes one event, 30 days of guest uploads from your event date, and up to 90 days of private gallery access from your event date.",
+          "Your one-time plan includes one event, 30 days of guest uploads from your event date, and 6 months of private gallery access from your event date.",
         couplePlanNoteSub: "Changing the event date later updates these plan windows to follow the new event date.",
         titleLabel: "Event title",
         titlePlaceholderPhotographer: "Lejla & Amar wedding",
@@ -708,7 +711,7 @@ export const dict: Dict = {
         eventDateHintCouple:
           "Required for this plan so your upload and access windows follow the event date.",
         privateAccessTitle: "Private gallery access",
-        privateAccessBody: "Managed automatically by your plan for up to 90 days from your event date.",
+        privateAccessBody: "Managed automatically by your plan for 6 months from your event date.",
         expiresLabel: "Expires at",
         expiresHint: "After expiry, uploads and gallery access are blocked.",
         uploadPinLabel: "Upload PIN",
@@ -738,13 +741,21 @@ export const dict: Dict = {
         clientQuestionCouple: "Whose day is it?",
         clientHelp: "The couple's or the hosts' names. You can add them later.",
         dateQuestion: "When is the event?",
-        dateHelpPhotographer: "Optional, but it helps you find your way around your events.",
+        dateHelpPhotographer: "The date sets how long guests can send photos and when the gallery closes.",
         reviewTitle: "All set.",
         reviewEmpty: "not set",
         change: "Change",
         settingsNote: "Gallery and upload PINs, guest video and the other rules are set later in the event's Settings.",
         titleRequired: "Add the event's name.",
         dateRequired: "Choose the event's date.",
+        durationQuestion: "How long is the gallery open for your client?",
+        durationHelp: "Counted from the event date. An open gallery takes one slot in your plan; once it closes, the slot is free again. You can move the date in settings.",
+        durationMonths: "{{n}} mo. after the event",
+        durationNone: "No end date (while you subscribe)",
+        durationLabel: "Gallery open",
+        windowsNote: "Guests send photos until 30 days after the event; you add yours until 90 days after the event.",
+        errorEventLimit: "Your plan allows {{limit}} open galleries. Close or delete one, or move to Pro.",
+        errorDateRequired: "Choose the event date.",
       },
     },
     settings: {
@@ -765,6 +776,11 @@ export const dict: Dict = {
       privateAccessBody: "Managed automatically by your plan and currently ends on {{end}}.",
       privateAccessFallback: "the plan end date",
       expiresLabel: "Expires at",
+      expiresHintPhotographer: "How long the gallery is open for your client. Empty means no end date. Once it passes, the gallery closes and frees a slot in your plan.",
+      errorDateRequired: "The event date is required.",
+      errorDateLocked: "The date cannot change once guests have sent photos.",
+      errorClosed: "This gallery is closed. To reopen it, set an end date in the future.",
+      errorEventLimit: "Your plan allows {{limit}} open galleries. Close or delete one, or move to Pro.",
       uploadPinLabel: "Upload PIN",
       galleryPinLabel: "Gallery PIN",
       pinKeepPlaceholder: "Leave blank to keep current PIN",
@@ -836,13 +852,13 @@ export const dict: Dict = {
     },
     billingPlans: {
       soloFeatures: [
-        "Up to 5 events running at once",
-        "100 GB of storage",
+        "Up to 5 open galleries at once",
+        "200 GB of storage",
         "Guests scan the QR and send photos and video",
         "Private gallery with a PIN",
         "Download everything as a ZIP",
       ],
-      proFeatures: ["Everything in Solo", "Up to 25 events running at once", "500 GB of storage"],
+      proFeatures: ["Everything in Solo", "Up to 25 open galleries at once", "1 TB of storage"],
       yearly: "Yearly, save ~20%",
       monthly: "Monthly",
       mostPopular: "Most popular",
@@ -1062,7 +1078,7 @@ export const dict: Dict = {
         "Gallery sections",
         "Download everything as a ZIP",
         "Guests can upload for 30 days",
-        "90 days of gallery access",
+        "6 months of gallery access",
       ],
       buyOneEvent: "Buy One Event, {{price}}",
       checkoutOpening: "Opening checkout…",
@@ -1211,8 +1227,8 @@ export const dict: Dict = {
           "For photographers running a handful of events at a time, with private client delivery and guest uploads in one place.",
         ctaLabel: "Start free as a photographer",
         features: [
-          "Up to 5 events running at once",
-          "100 GB of storage",
+          "Up to 5 open galleries at once",
+          "200 GB of storage",
           "Guests scan the QR and send photos and video",
           "Private gallery with a PIN",
           "Gallery sections and moderation",
@@ -1230,8 +1246,8 @@ export const dict: Dict = {
         ctaLabel: "Start free as a photographer",
         features: [
           "Everything in Solo",
-          "Up to 25 events running at once",
-          "500 GB of storage",
+          "Up to 25 open galleries at once",
+          "1 TB of storage",
         ],
       },
     ],
@@ -1250,7 +1266,7 @@ export const dict: Dict = {
         "Gallery sections (Ceremony, Reception…)",
         "Download everything as a ZIP",
         "Guests can upload for 30 days",
-        "90 days of gallery access",
+        "6 months of gallery access",
       ],
     },
     photographerBenefits: [
@@ -1310,7 +1326,7 @@ export const dict: Dict = {
       {
         question: "How long is the gallery available?",
         answer:
-          "On the one-event plan guests can upload for 30 days and the gallery stays open for 90. Once it closes, you still see everything in your dashboard for {{graceDays}} more days and can download it as a ZIP – after that the files are deleted for good. Photographers on a subscription set each event's expiry themselves, and their files are not deleted.",
+          "On the one-event plan guests can upload for 30 days and the gallery stays open for 6 months. Once it closes, you still see everything in your dashboard for {{graceDays}} more days and can download it as a ZIP – after that the files are deleted for good. Photographers on a subscription decide how long each gallery stays open; files are kept while the subscription runs. If it ends, galleries close after 30 days and everything is deleted after 90, unless they renew first.",
       },
       {
         question: "Can I download every photo in full quality?",
@@ -1602,7 +1618,7 @@ export const dict: Dict = {
             {
               question: "How long do the links last?",
               answer:
-                "On the One Event plan, guests upload for 30 days and the gallery stays available for 90 days from the event. Photographers on a subscription set their own expiry per event.",
+                "On the One Event plan, guests upload for 30 days and the gallery stays available for 6 months from the event. Photographers on a subscription decide how long each gallery stays open.",
             },
             {
               question: "Does the link change if I rename the event?",
@@ -1722,7 +1738,7 @@ export const dict: Dict = {
     forCouples: {
       title: "For couples and event hosts",
       description:
-        "Your guests photograph the parts you will never see. One QR code gathers all of it into a private gallery you keep for 90 days. 79 KM, paid once.",
+        "Your guests photograph the parts you will never see. One QR code gathers all of it into a private gallery you keep for 6 months. 79 KM, paid once.",
     },
     getStarted: {
       title: "Get started",
@@ -2005,6 +2021,7 @@ export const dict: Dict = {
       UPLOADS_DISABLED: "The host has turned off photo uploads for this event.",
       RATE_LIMITED: "Too many attempts in a row. Wait a minute and try again.",
       WRONG_PIN: "That PIN isn't right. Check it with the host.",
+      HOST_PLAN_ENDED: "This event is closed. Please let the organiser know.",
       HOST_TRIAL_ENDED: "The host's free trial has ended. Please let them know.",
       HOST_TRIAL_LIMIT: "The host has reached their free trial limit. Please let them know.",
       HOST_STORAGE_FULL: "This event is out of storage. Please let the host know.",

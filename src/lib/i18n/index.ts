@@ -485,6 +485,7 @@ export interface Dict {
       urgentTitle: string;  // "{{days}} {{unit}} until your files are deleted"; unit from daysWord()
       coupleBody: string;
       trialBody: string;
+      lapsedBody: string;
       openGallery: string;
     };
     event: {
@@ -606,6 +607,7 @@ export interface Dict {
       openGuestUploadPage: string;
       openClientGallery: string;
       openPrivateGallery: string;
+      ownerUploadsUntil: string;
       eventExpired: string;
       eventExpiredCouple: string;
       coverImageHint: string;
@@ -719,6 +721,14 @@ export interface Dict {
         settingsNote: string;
         titleRequired: string;
         dateRequired: string;
+        durationQuestion: string;
+        durationHelp: string;
+        durationMonths: string;
+        durationNone: string;
+        durationLabel: string;
+        windowsNote: string;
+        errorEventLimit: string;
+        errorDateRequired: string;
       };
     };
     // Event settings form
@@ -738,6 +748,11 @@ export interface Dict {
       privateAccessBody: string; // {{end}}
       privateAccessFallback: string;
       expiresLabel: string;
+      expiresHintPhotographer: string;
+      errorDateRequired: string;
+      errorDateLocked: string;
+      errorClosed: string;
+      errorEventLimit: string;
       uploadPinLabel: string;
       galleryPinLabel: string;
       pinKeepPlaceholder: string;
@@ -1507,6 +1522,7 @@ export interface Dict {
       UPLOADS_DISABLED: string;
       RATE_LIMITED: string;
       WRONG_PIN: string;
+      HOST_PLAN_ENDED: string;
       HOST_TRIAL_ENDED: string;
       HOST_TRIAL_LIMIT: string;
       HOST_STORAGE_FULL: string;
