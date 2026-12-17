@@ -1374,11 +1374,14 @@ export function computeTrialState(
   role?: string,
   subscriptionStatus?: string | null,
 ): TrialState {
-  // Admins and active/trialing paid subscribers — no trial restrictions
+  // Admins and paid subscribers have no trial restrictions. `past_due` counts
+  // as paid: it is Whop's grace period while a failed card is retried, and
+  // treating it as an ended trial turned guests away mid-event.
   if (
     role === "admin" ||
     subscriptionStatus === "active" ||
-    subscriptionStatus === "trialing"
+    subscriptionStatus === "trialing" ||
+    subscriptionStatus === "past_due"
   ) {
     return { status: "none", daysLeft: 0, daysUsed: 0, photosUsed, photosLimit: TRIAL_PHOTO_LIMIT };
   }

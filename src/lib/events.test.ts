@@ -188,6 +188,12 @@ describe("computeTrialState", () => {
     expect(computeTrialState(daysAgo(400), "solo", 5000, "photographer", "trialing").status).toBe("none");
   });
 
+  it("keeps a paying account working while Whop retries a failed card", () => {
+    // past_due is a grace period, not an ended trial: guests at an event that
+    // day must still be able to upload.
+    expect(computeTrialState(daysAgo(400), "solo", 5000, "photographer", "past_due").status).toBe("none");
+  });
+
   it("lifts the trial for admins", () => {
     expect(computeTrialState(daysAgo(400), "solo", 5000, "admin", null).status).toBe("none");
   });

@@ -63,7 +63,9 @@ export async function DashboardHome({
     countUserMediaFiles(user.id),
   ]);
 
-  const planLabel = usage.activeEventLimit === 25 ? "Pro" : "Solo";
+  // The plan the account holds, from its own record rather than guessed from
+  // the limits (a trial account used to read "Solo" as if it had paid).
+  const planLabel = profile?.plan_tier === "pro" ? "Pro" : "Solo";
   const trial = profile
     ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status)
     : null;
@@ -98,6 +100,19 @@ export async function DashboardHome({
         )}
         {searchParams?.deleted === "1" ? (
           <div role="status" className="notice notice-success">{h.eventDeleted}</div>
+        ) : null}
+
+        {profile?.subscription_status === "past_due" ? (
+          <div role="alert" className="notice notice-warning flex flex-wrap items-center justify-between gap-3">
+            <span>
+              <strong>{d.billing.pastDueLabel}.</strong> {d.billing.pastDueBody}
+            </span>
+            {/* A route handler that redirects off-site: a full page load, not a client navigation. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/api/billing/manage" className="btn btn-sm btn-secondary">
+              {d.billing.manageSubscription}
+            </a>
+          </div>
         ) : null}
 
         {trial && <TrialBanner trial={trial} strings={d} prefix={prefix} locale={locale} />}

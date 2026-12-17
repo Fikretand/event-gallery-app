@@ -5,6 +5,7 @@ import {
   createWhopCheckout,
   getPayhipProductKey,
   getWhopPlanId,
+  hasPaidAccess,
   hasPayments,
   hasWhop,
   payhipCheckoutUrl,
@@ -49,6 +50,20 @@ export async function POST(request: Request) {
     const accountType = await getAccountTypeForUser(supabase, user.id, user.user_metadata?.account_type);
     if (!planFitsAccount(plan, accountType)) {
       return NextResponse.json({ error: "PLAN_NOT_FOR_ACCOUNT" }, { status: 400 });
+    }
+
+    // A photographer who already pays must change the running subscription
+    // (/api/billing/change-plan), never buy a second one: a second checkout
+    // started a new membership while the old one kept billing.
+    if (plan === "solo" || plan === "pro") {
+      const { data: profile } = await supabase
+        .from("users")
+        .select("subscription_status")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (hasPaidAccess(profile?.subscription_status)) {
+        return NextResponse.json({ error: "ALREADY_SUBSCRIBED" }, { status: 409 });
+      }
     }
 
     // NEXT_PUBLIC_APP_URL wins when it is really configured. It falls back to

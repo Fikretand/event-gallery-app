@@ -5,11 +5,14 @@ import { DashboardHeader } from "@/components/dashboard-header";
 import { CheckIcon } from "@/components/ui/check-icon";
 import { getAccountTypeForUser, getRequiredUser, getUserProfile } from "@/lib/auth";
 import {
-  hasActiveSubscription,
+  getWhopMembership,
+  hasPaidAccess,
   hasPayments,
   hasWhop,
   ONE_EVENT_PRICE,
+  planFromWhopPlan,
   planPricingFor,
+  type WhopMembershipInfo,
 } from "@/lib/billing";
 import { computeTrialState, countUserMediaFiles } from "@/lib/events";
 import { env, hasSupabase } from "@/lib/env";
@@ -19,6 +22,7 @@ import { formatEmailDate } from "@/lib/lead-emails";
 import { OFFER_FULL_PRICE_BAM } from "@/lib/lead-sequence";
 import { currentOffer } from "@/lib/offer-current";
 import { formatBam } from "@/lib/pricing";
+import { formatDate } from "@/lib/utils";
 import { BillingPlans } from "./billing-plans";
 import { CoupleCheckoutButton } from "./couple-checkout-button";
 
@@ -27,7 +31,7 @@ export async function DashboardBilling({
   searchParams,
 }: {
   locale: Locale;
-  searchParams?: { success?: string; checkout?: string; status?: string };
+  searchParams?: { success?: string; checkout?: string; status?: string; manage?: string };
 }) {
   const d = getDictionary(locale).dashboard;
   const b = d.billing;
@@ -53,8 +57,35 @@ export async function DashboardBilling({
   ]);
 
   const isAdmin = profile?.role === "admin";
-  const isActiveSub = profile ? hasActiveSubscription(profile) : false;
+  // past_due still counts: the plan keeps working while Whop retries the card.
+  const isActiveSub = profile ? hasPaidAccess(profile.subscription_status) : false;
+  const isPastDue = profile?.subscription_status === "past_due";
   const currentPlan = profile?.plan_tier === "pro" ? "pro" : "solo";
+
+  // The running Whop membership: which cycle it bills on, when it renews or
+  // ends, and a downgrade waiting for the renewal. Read fresh; never fatal.
+  let membership: WhopMembershipInfo | null = null;
+  if (
+    !isCouple &&
+    isActiveSub &&
+    hasWhop &&
+    profile?.subscription_provider === "whop" &&
+    profile.subscription_external_id?.startsWith("mem_")
+  ) {
+    membership = await getWhopMembership(profile.subscription_external_id).catch(() => null);
+  }
+  const membershipPlan = planFromWhopPlan(membership?.planId);
+  const currentCycle = membershipPlan && membershipPlan.cycle !== "one_time" ? membershipPlan.cycle : null;
+  const scheduledPlan = planFromWhopPlan(membership?.scheduledPlanId);
+  const canManage = !isCouple && profile?.subscription_provider === "whop" && Boolean(profile?.subscription_external_id);
+  const periodEnd = membership?.currentPeriodEnd ? formatDate(membership.currentPeriodEnd, locale) : null;
+  const subscriptionNote = !periodEnd
+    ? null
+    : membership?.cancelAtPeriodEnd
+      ? t(b.cancelsOn, { date: periodEnd })
+      : scheduledPlan && scheduledPlan.plan !== "couple"
+        ? t(b.scheduledSwitch, { date: periodEnd, name: scheduledPlan.plan === "pro" ? "Pro" : "Solo" })
+        : t(b.renewsOn, { date: periodEnd });
   const trial = profile
     ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status)
     : null;
@@ -85,6 +116,7 @@ export async function DashboardBilling({
   const planLabel = isCouple ? b.oneEvent : currentPlan === "pro" ? "Pro" : "Solo";
   const status = (() => {
     if (isAdmin) return { label: b.planLabelAdminNote, tone: "moss" as const };
+    if (isPastDue) return { label: b.pastDueLabel, tone: "red" as const };
     if (isActiveSub) return { label: t(b.planLabelActive, { plan: planLabel }), tone: "moss" as const };
     if (trial?.status === "active")
       return {
@@ -116,6 +148,12 @@ export async function DashboardBilling({
         {checkoutFailed && (
           <div role="alert" className="notice notice-error">{b.checkoutFailed}</div>
         )}
+        {searchParams?.manage === "unavailable" && (
+          <div role="alert" className="notice notice-info">{b.manageUnavailable}</div>
+        )}
+        {isPastDue && (
+          <div role="alert" className="notice notice-warning">{b.pastDueBody}</div>
+        )}
 
         {/* Current status */}
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-[var(--space-lg)]">
@@ -126,6 +164,17 @@ export async function DashboardBilling({
           <span className={`chip font-semibold ${status.tone === "moss" ? "chip-moss" : status.tone === "red" ? "chip-error" : "chip-accent"}`}>
             {status.label}
           </span>
+          {canManage && (
+            <div className="w-full">
+              {subscriptionNote ? <p className="text-sm text-ink-2">{subscriptionNote}</p> : null}
+              {/* A route handler that redirects off-site: a full page load, not a client navigation. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/api/billing/manage" className="btn btn-secondary btn-sm mt-2">
+                {b.manageSubscription}
+              </a>
+              <p className="meta mt-1">{b.manageHint}</p>
+            </div>
+          )}
           {trial?.status === "active" && !isActiveSub && !isAdmin && (
             <div className="w-full">
               <p className="text-sm text-ink-2">
@@ -145,7 +194,10 @@ export async function DashboardBilling({
         {!isAdmin && !isCouple && (
           <BillingPlans
             currentPlan={currentPlan}
+            currentCycle={currentCycle}
             isActiveSub={isActiveSub}
+            isPastDue={isPastDue}
+            locale={locale}
             paymentsEnabled={hasPayments}
             pricing={planPricing}
             currency={planCurrency}

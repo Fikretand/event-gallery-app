@@ -108,7 +108,7 @@ function whopApiBase(): string {
 /** Authenticated call to the Whop REST API. Throws with Whop's own error body. */
 export async function whopRequest<T>(
   path: string,
-  init: { method?: "GET" | "POST"; body?: unknown } = {},
+  init: { method?: "GET" | "POST" | "PATCH"; body?: unknown } = {},
 ): Promise<T> {
   if (!env.whopApiKey) throw new Error("PAYMENTS_NOT_CONFIGURED");
   const res = await fetch(`${whopApiBase()}${path}`, {
@@ -324,6 +324,89 @@ export function hasActiveSubscription(
   user: Pick<UserRecord, "subscription_status">,
 ): boolean {
   return user.subscription_status === "active" || user.subscription_status === "trialing";
+}
+
+/**
+ * Whether the account still has its paid features. `past_due` is Whop's grace
+ * period while it retries a failed card: the photographer keeps everything
+ * (guests at a wedding that day must not be turned away over a card retry),
+ * and the dashboard asks them to fix the payment instead.
+ */
+export function hasPaidAccess(status: string | null | undefined): boolean {
+  return status === "active" || status === "trialing" || status === "past_due";
+}
+
+// ── Switching plans on a running subscription ────────────────────────────────
+
+export type PlanChoice = { plan: PlanId; cycle: BillingCycle };
+
+/**
+ * What choosing `target` means for someone already on `current`.
+ *
+ * - "same": nothing to do.
+ * - "upgrade": Solo → Pro on the same cycle; charged now for the rest of the
+ *   period (Whop `change_variant`, `charge_now`).
+ * - "downgrade": Pro → Solo on the same cycle; takes effect at the renewal
+ *   (Whop `scheduled_variant_id`), so nobody loses what they paid for.
+ * - "cycle_change": monthly ↔ yearly. Whop changes a membership's plan only
+ *   within one billing period, so this cannot be done on the running
+ *   subscription. Buying a second one would bill both, which is exactly the
+ *   double charge this replaces, so it is refused and goes through support.
+ */
+export function planSwitchKind(current: PlanChoice, target: PlanChoice): "same" | "upgrade" | "downgrade" | "cycle_change" {
+  if (current.cycle !== target.cycle) return "cycle_change";
+  if (current.plan === target.plan) return "same";
+  return target.plan === "pro" ? "upgrade" : "downgrade";
+}
+
+export type WhopMembershipInfo = {
+  id: string;
+  status: string | null;
+  planId: string | null;
+  manageUrl: string | null;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string | null;
+  scheduledPlanId: string | null;
+};
+
+/** Read one membership back from Whop (REST shapes: nested `plan.id`). */
+export async function getWhopMembership(membershipId: string): Promise<WhopMembershipInfo> {
+  const m = await whopRequest<{
+    id: string;
+    status?: string | null;
+    plan?: { id?: string | null } | null;
+    plan_id?: string | null;
+    variant_id?: string | null;
+    manage_url?: string | null;
+    cancel_at_period_end?: boolean | null;
+    current_period_end?: string | null;
+    scheduled_variant_id?: string | null;
+  }>(`/memberships/${encodeURIComponent(membershipId)}`);
+  return {
+    id: m.id,
+    status: m.status ?? null,
+    planId: m.variant_id ?? m.plan_id ?? m.plan?.id ?? null,
+    manageUrl: m.manage_url ?? null,
+    cancelAtPeriodEnd: Boolean(m.cancel_at_period_end),
+    currentPeriodEnd: m.current_period_end ?? null,
+    scheduledPlanId: m.scheduled_variant_id ?? null,
+  };
+}
+
+/** Upgrade a running membership now, charging the difference for the rest of the period. */
+export async function upgradeWhopMembership(membershipId: string, planId: string) {
+  return whopRequest<{ id: string; latest_variant_change?: { status?: string | null } | null }>(
+    `/memberships/${encodeURIComponent(membershipId)}/change_variant`,
+    { method: "POST", body: { variant_id: planId, proration_behavior: "charge_now" } },
+  );
+}
+
+/** Move a running membership to another plan at its next renewal (or clear that with `null`). */
+export async function scheduleWhopMembershipPlan(membershipId: string, planId: string | null) {
+  return whopRequest<{ id: string }>(`/memberships/${encodeURIComponent(membershipId)}`, {
+    method: "PATCH",
+    body: { scheduled_variant_id: planId },
+  });
 }
 
 /**
