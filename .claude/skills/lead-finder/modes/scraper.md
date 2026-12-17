@@ -55,6 +55,15 @@ filtrirane nalaze, svakom dodaje `segment` i zadržava samo one gdje je problem 
 Bez tokena: put A, i jednom reci da Apify token (apify.com, besplatna kvota) diže obim na
 hiljade profila. Token ide u okruženje kao tajna, nikad u chat ni u repo.
 
+### Fotografi: ciljna lista umjesto citata (provjereno 2026-12-17)
+
+Instagram hashtagovi (`plan-pretrage.json`, 300 objava, ~0,80 $) pa profili
+(`apify/instagram-profile-scraper`, 0,0026 $ po profilu) daju fotografe iz BiH s biom, webom
+i ponekad e-mailom, ali **nijedan ne piše o problemu** u objavama. Zato ih ne stavljaj u
+`leads.csv` kao da imaju citat: idu u `lead-podaci/ciljne-firme-bih.csv` (segment, handle,
+grad, web, e-mail iz bia, bio), a poruka im počinje od njihovog rada, ne od „napisali ste“.
+E-mail iz bia je rijedak (2 od 26); web stranice traže mrežni pristup tim domenama.
+
 ## 3. Unos
 
 Nalaze snimi kao JSONL (format u `references/shema.md`) u `lead-podaci/` i pokreni

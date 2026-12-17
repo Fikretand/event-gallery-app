@@ -115,7 +115,8 @@ provjereni): BiH: SvadbaQR (svadbaqr.ba), vjencanje.ba. HR: Moj dan (mojdan.com.
 (qrmemories.photo, od 50 do 300 €), xtwo.events (besplatno 7 dana, 200 MB), Reci Da
 (digitalnepozivnice.hr, u paketu od 149 €). SRB: DajFotke, Moj trenutak (7 dana besplatno),
 WeddList (besplatno), Snapeen, DodajUspomenu (osnovni plan: 7 slika po gostu, 30 dana), QRfoto
-(od 35 €, 3 mjeseca), Foto Trezor, Naši momenti. Gotovo svi kažu „bez aplikacije i registracije“,
+(od 35 €, 3 mjeseca), Foto Trezor, Naši momenti. BiH fotografi s vlastitom QR galerijom: Storyline studio (Bijeljina, „StoryLine QR Photo“), pa takve
+ne gađaj kao kupce. Gotovo svi kažu „bez aplikacije i registracije“,
 pa to nije razlika. Razlike koje Confetti stvarno ima: fotograf i parovi u istoj galeriji,
 odobravanje prije prikaza, prikaz uživo na ekranu, video poruke, PIN, štampana kartica na
 stalku, i čuvanje (provjeri `constants.ts`). Ne tvrdi da je neko od njih gori bez dokaza.
