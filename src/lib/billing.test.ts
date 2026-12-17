@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { billingEventDecision, planFitsAccount, verifyWhopSignature, whopMembershipStatus } from "@/lib/billing";
+import { billingEventDecision, hasPaidAccess, planFitsAccount, planSwitchKind, verifyWhopSignature, whopMembershipStatus } from "@/lib/billing";
 
 /**
  * Whop keys the HMAC on the literal bytes of the `ws_…` secret, prefix
@@ -102,5 +102,31 @@ describe("billingEventDecision", () => {
     expect(
       billingEventDecision({ eventAt: null, lastAppliedAt: undefined, status: "canceled", externalId: "x", currentExternalId: null }),
     ).toBe("apply");
+  });
+});
+
+describe("planSwitchKind", () => {
+  it("upgrades and downgrades only within the same billing cycle", () => {
+    expect(planSwitchKind({ plan: "solo", cycle: "monthly" }, { plan: "pro", cycle: "monthly" })).toBe("upgrade");
+    expect(planSwitchKind({ plan: "pro", cycle: "yearly" }, { plan: "solo", cycle: "yearly" })).toBe("downgrade");
+  });
+
+  it("refuses monthly <-> yearly, which Whop cannot change on a running membership", () => {
+    expect(planSwitchKind({ plan: "solo", cycle: "monthly" }, { plan: "solo", cycle: "yearly" })).toBe("cycle_change");
+    expect(planSwitchKind({ plan: "solo", cycle: "monthly" }, { plan: "pro", cycle: "yearly" })).toBe("cycle_change");
+  });
+
+  it("does nothing for the plan already held", () => {
+    expect(planSwitchKind({ plan: "pro", cycle: "monthly" }, { plan: "pro", cycle: "monthly" })).toBe("same");
+  });
+});
+
+describe("hasPaidAccess", () => {
+  it("keeps access through Whop's past_due grace period", () => {
+    expect(hasPaidAccess("active")).toBe(true);
+    expect(hasPaidAccess("trialing")).toBe(true);
+    expect(hasPaidAccess("past_due")).toBe(true);
+    expect(hasPaidAccess("canceled")).toBe(false);
+    expect(hasPaidAccess(null)).toBe(false);
   });
 });

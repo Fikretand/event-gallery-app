@@ -828,6 +828,21 @@ export interface Dict {
       paymentsUnavailable: string;
       networkError: string;
       genericError: string;
+      switchUpgradeTitle: string;
+      switchUpgradeBody: string;
+      switchDowngradeTitle: string;
+      switchDowngradeBody: string;
+      switchConfirm: string;
+      switchCancel: string;
+      switchChanged: string;
+      switchPending: string;
+      switchScheduled: string;
+      switchScheduledNoDate: string;
+      switchUnchanged: string;
+      cycleChange: string;
+      switchFailed: string;
+      pastDueSwitch: string;
+      alreadySubscribed: string;
     };
     // MediaGrid owner-mode action labels
     mediaOwner: {
@@ -1027,6 +1042,14 @@ export interface Dict {
       checkoutTitle: string;         // heading of the embedded checkout dialog
       checkoutClose: string;
       checkoutFailed: string;        // back from 3D Secure etc. without a payment
+      manageSubscription: string;
+      manageHint: string;
+      manageUnavailable: string;
+      pastDueLabel: string;
+      pastDueBody: string;
+      renewsOn: string;
+      cancelsOn: string;
+      scheduledSwitch: string;
     };
   };
   coupleDashboard: {
