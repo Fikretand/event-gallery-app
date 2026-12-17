@@ -32,7 +32,12 @@ pitanja, a upiti vraćaju samo stranice konkurencije. Za parove zato radi ovo:
    fraze iz `references/confetti.md` i šalje Claudeu tekst objave + link (ili screenshot).
 2. Claude za svaku provjeri da je pitanje stvarno, upiše je u CSV (`segment = par`, samo link,
    citat, datum) i napiše odgovor po šablonu.
-3. Ili Apify (put B) na hashtagovima i TikTok pretrazi, pa filtrirani komentari.
+3. Ili Apify (put B): `apify_scrape.py --platforme tiktok` nađe videe, pa
+   `apify_komentari.py` povuče komentare ispod njih. **Probano 2026-12-17:** 60 TikTok videa za
+   4 upita (skoro svi od firmi, ~15 regionalnih konkurenata), pa komentari sa 14 regionalnih:
+   ukupno samo 10 komentara i nijedan par koji traži aplikaciju. Trošak 0,24 $. Regionalni
+   parovi ovo javno skoro ne pitaju; ponovi kad konkurencija i Confetti imaju više pregleda,
+   ili radi s objavama koje vlasnik nađe u grupama.
 
 ### Put B: Apify (Claude Code, hiljade objava)
 

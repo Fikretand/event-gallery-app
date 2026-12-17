@@ -2,7 +2,9 @@
 """Hiljade objava preko Apifyja, snimljene kao nalazi (JSONL). Python 3, bez dodatnih paketa.
 
   export APIFY_TOKEN=...      (apify.com -> Settings -> Integrations)
-  python3 apify_scrape.py --plan references/plan-pretrage.json --out lead-podaci/nalazi.jsonl --limit 300
+  python3 apify_scrape.py --plan references/plan-pretrage.json --out lead-podaci/nalazi.jsonl --limit 300 --max-usd 0.5
+
+U cloud sesiji token ubacuje proxy: pokreni s APIFY_TOKEN=proxy-injected.
 
 plan: instagram_hashtagovi, tiktok_pretraga, x_pretraga, linkedin_pretraga, reddit_pretraga (liste)
 i filter (korijeni riječi; snima se samo nalaz čiji tekst sadrži bar jedan).
@@ -30,9 +32,12 @@ KLJUCEVI_PLANA = {"instagram": "instagram_hashtagovi", "tiktok": "tiktok_pretrag
                   "linkedin": "linkedin_pretraga", "reddit": "reddit_pretraga"}
 
 
-def pokreni(actor, ulaz, token):
+def pokreni(actor, ulaz, token, max_usd=None):
+    upit = {"timeout": 280}
+    if max_usd:
+        upit["maxTotalChargeUsd"] = max_usd  # Apify prekida run kad dostigne ovaj trošak
     url = (f"https://api.apify.com/v2/acts/{actor.replace('/', '~')}/run-sync-get-dataset-items?"
-           + urllib.parse.urlencode({"timeout": 280}))
+           + urllib.parse.urlencode(upit))
     req = urllib.request.Request(url, data=json.dumps(ulaz).encode(),
                                  headers={"Content-Type": "application/json",
                                           "Authorization": f"Bearer {token}"})
@@ -73,6 +78,8 @@ def main():
     p.add_argument("--plan", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--limit", type=int, default=300, help="rezultata po platformi")
+    p.add_argument("--max-usd", type=float, default=0.5, help="najveći trošak po platformi u USD (Apify traži najmanje 0.5)")
+    p.add_argument("--platforme", help="samo ove, zarezom odvojene (npr. tiktok,instagram)")
     a = p.parse_args()
     token = os.environ.get("APIFY_TOKEN")
     if not token:
@@ -80,11 +87,14 @@ def main():
     plan = json.load(open(a.plan, encoding="utf-8"))
     filt = [f.lower() for f in plan.get("filter", [])]
     poslovi = {pl: plan[k] for pl, k in KLJUCEVI_PLANA.items() if plan.get(k)}
+    if a.platforme:
+        izbor = {x.strip() for x in a.platforme.split(",")}
+        poslovi = {pl: q for pl, q in poslovi.items() if pl in izbor}
 
     def posao(pl):
         actor, ulaz = ACTORI[pl]
         try:
-            return pl, pokreni(actor, ulaz(poslovi[pl], a.limit), token), None
+            return pl, pokreni(actor, ulaz(poslovi[pl], a.limit), token, a.max_usd), None
         except Exception as e:  # noqa: BLE001
             return pl, [], str(e)
 
