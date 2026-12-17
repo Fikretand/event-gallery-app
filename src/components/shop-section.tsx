@@ -12,11 +12,14 @@ import { formatDate } from "@/lib/utils";
  * invitation and the customer's orders. Every signed-in account.
  */
 export async function ShopSection({
+  audience = "couple",
   profile,
   locale,
   qrHref,
   className,
 }: {
+  /** A photographer is offered the stand as something to sell on to clients. */
+  audience?: "couple" | "photographer";
   profile: Pick<UserRecord, "id" | "role" | "subscription_status"> | null;
   locale: Locale;
   /** The QR card page of the event to order for; null when the owner must pick one. */
@@ -29,6 +32,7 @@ export async function ShopSection({
   const orders = allOrders.filter((order) => !(order.payment_method === "whop" && order.payment_status === "pending" && order.status === "new"));
   const s = getDictionary(locale).shop;
   const isAdmin = profile.role === "admin";
+  const forPhotographer = audience === "photographer";
 
   if (products.length === 0 && orders.length === 0) {
     // Customers see nothing until something is for sale; the admin sees why.
@@ -60,15 +64,15 @@ export async function ShopSection({
       <div className="card grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="min-w-0">
           <h2 id="shop-title" className="app-section-title text-ink">
-            {s.title}
+            {forPhotographer ? s.photographerTitle : s.title}
           </h2>
-          <p className="mt-1 max-w-2xl text-ink-2">{s.teaserBody}</p>
+          <p className="mt-1 max-w-2xl text-ink-2">{forPhotographer ? s.photographerBody : s.teaserBody}</p>
           {qrHref ? (
             <Link href={`${qrHref}/stalci`} className="btn btn-primary mt-4">
-              {s.teaserCta}
+              {forPhotographer ? s.photographerCta : s.teaserCta}
             </Link>
           ) : (
-            <p className="mt-3 font-semibold text-ink">{s.teaserPickEvent}</p>
+            <p className="mt-3 font-semibold text-ink">{forPhotographer ? s.photographerPickEvent : s.teaserPickEvent}</p>
           )}
         </div>
         {products.length > 0 ? (

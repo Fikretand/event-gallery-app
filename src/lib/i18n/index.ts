@@ -472,6 +472,12 @@ export interface Dict {
       managePlan: string;
       noEvents: string;
       noEventsBody: string;
+      welcomeTitle: string;
+      welcomeBody: string;
+      welcomeSteps: string[];
+      welcomeProfile: string;
+      planTrial: string;
+      planTrialDesc: string;
       trialActive: string;        // "Free trial — {{days}} {{unit}} remaining"; unit from daysWord()
       trialExpired: string;
       trialActiveBody: string;    // "{{used}} / {{limit}} photos used · …"
@@ -1310,6 +1316,10 @@ export interface Dict {
     teaserBody: string;
     teaserCta: string;
     teaserPickEvent: string;
+    photographerTitle: string;
+    photographerBody: string;
+    photographerCta: string;
+    photographerPickEvent: string;
     continue: string;
     back: string;
     deliveryTitle: string;

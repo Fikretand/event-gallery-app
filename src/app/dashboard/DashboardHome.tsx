@@ -7,7 +7,7 @@ import { RetentionNotice } from "@/components/retention-notice";
 import { DashboardEventList } from "@/components/dashboard-event-list";
 import { SetupNotice } from "@/components/setup-notice";
 import { getAccountTypeForUser, getRequiredUser, getUserProfile } from "@/lib/auth";
-import { hasActiveSubscription } from "@/lib/billing";
+import { hasActiveSubscription, hasPaidAccess } from "@/lib/billing";
 import { hasSupabase } from "@/lib/env";
 import {
   computeTrialState,
@@ -66,7 +66,9 @@ export async function DashboardHome({
 
   // The plan the account holds, from its own record rather than guessed from
   // the limits (a trial account used to read "Solo" as if it had paid).
-  const planLabel = profile?.plan_tier === "pro" ? "Pro" : "Solo";
+  // An account without a paid plan is on its trial, whatever tier it was created with.
+  const onTrial = profile ? profile.role !== "admin" && !hasPaidAccess(profile.subscription_status) : false;
+  const planLabel = onTrial ? h.planTrial : profile?.plan_tier === "pro" ? "Pro" : "Solo";
   const trial = profile
     ? computeTrialState(profile.created_at, profile.plan_tier, photosUsed, profile.role, profile.subscription_status, { externalId: profile.subscription_external_id, endedAt: profile.subscription_event_at })
     : null;
@@ -145,8 +147,8 @@ export async function DashboardHome({
             ratio={usage.activeEventLimit > 0 ? usage.activeEvents / usage.activeEventLimit : 0}
             note={t(h.slotsLeft, { n: String(usage.remainingEventSlots) })}
           />
-          <Figure label={h.plan} value={planLabel} note={planLabel === "Pro" ? h.planProDesc : h.planSoloDesc}>
-            {planLabel === "Solo" ? (
+          <Figure label={h.plan} value={planLabel} note={onTrial ? h.planTrialDesc : planLabel === "Pro" ? h.planProDesc : h.planSoloDesc}>
+            {planLabel !== "Pro" ? (
               <Link href={`${prefix}/dashboard/billing`} className="link mt-2 inline-flex min-h-10 items-center text-sm">
                 {h.managePlan}
               </Link>
@@ -156,11 +158,21 @@ export async function DashboardHome({
 
         {events.length === 0 ? (
           <div className="well p-[var(--space-xl)]">
-            <h2 className="app-section-title text-ink">{h.noEvents}</h2>
-            <p className="mt-2 max-w-2xl text-ink-2">{h.noEventsBody}</p>
-            <Link href={`${prefix}/dashboard/events/new`} className="btn btn-sm btn-primary mt-[var(--space-lg)]">
-              {h.newEvent}
-            </Link>
+            <h2 className="app-section-title text-ink">{h.welcomeTitle}</h2>
+            <p className="mt-2 max-w-2xl text-ink-2">{h.welcomeBody}</p>
+            <ol className="mt-[var(--space-md)] grid max-w-2xl list-decimal gap-2 pl-5 text-ink">
+              {h.welcomeSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <div className="mt-[var(--space-lg)] flex flex-wrap gap-3">
+              <Link href={`${prefix}/dashboard/events/new`} className="btn btn-sm btn-primary">
+                {h.newEvent}
+              </Link>
+              <Link href={`${prefix}/dashboard/profile`} className="btn btn-sm btn-secondary">
+                {h.welcomeProfile}
+              </Link>
+            </div>
           </div>
         ) : (
           <DashboardEventList
@@ -184,6 +196,7 @@ export async function DashboardHome({
           />
         )}
         <ShopSection
+          audience="photographer"
           profile={profile}
           locale={locale}
           qrHref={(() => {

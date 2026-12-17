@@ -22,10 +22,31 @@ export function formatDate(value: string | null | undefined, locale: "en" | "bs"
     return emptyLabel;
   }
 
-  return new Intl.DateTimeFormat(locale === "bs" ? "bs-BA" : "en", {
+  if (locale === "bs") return formatBosnianDate(value);
+
+  return new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
     timeStyle: value.includes("T") ? "short" : undefined,
   }).format(new Date(value));
+}
+
+/**
+ * "17. 12. 2026." (and "u 18:30" for a time), in Sarajevo time. Built from
+ * numeric parts because browsers without Bosnian locale data fall back to
+ * "2026 M12 17" for bs-BA.
+ */
+function formatBosnianDate(value: string) {
+  const withTime = value.includes("T");
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Sarajevo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const } : {}),
+  }).formatToParts(new Date(value));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const date = `${get("day")}. ${get("month")}. ${get("year")}.`;
+  return withTime ? `${date} u ${get("hour")}:${get("minute")}` : date;
 }
 
 export function absoluteUrl(pathname: string) {
