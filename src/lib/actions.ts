@@ -102,7 +102,15 @@ export async function signupAction(_: { error?: string } | undefined | void, for
   // discount email's link (offer=1) lands where the discount is applied; a
   // code cookie left from an earlier visit no longer decides it (2026-12-06).
   const fromOffer = formData.get("offer") === "1";
-  const nextPath = intent === "couple" && fromOffer && (await readOfferCode()) ? "/dashboard/billing" : `${locale === "bs" ? "/bs" : ""}/dashboard/events/new`;
+  // A photographer starts on the dashboard's welcome (several clients ahead,
+  // not one event to set up now); a couple goes straight to their event.
+  const localeBase = locale === "bs" ? "/bs" : "";
+  const nextPath =
+    intent === "couple" && fromOffer && (await readOfferCode())
+      ? "/dashboard/billing"
+      : intent === "photographer"
+        ? `${localeBase}/dashboard`
+        : `${localeBase}/dashboard/events/new`;
   const redirectTo = `${env.appUrl.replace(/\/$/, "")}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
 
   const { data, error } = await supabase.auth.signUp({
