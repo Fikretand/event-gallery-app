@@ -148,11 +148,10 @@ export async function DashboardHome({
             note={t(h.slotsLeft, { n: String(usage.remainingEventSlots) })}
           />
           <Figure label={h.plan} value={planLabel} note={onTrial ? h.planTrialDesc : planLabel === "Pro" ? h.planProDesc : h.planSoloDesc}>
-            {planLabel !== "Pro" ? (
-              <Link href={`${prefix}/dashboard/billing`} className="link mt-2 inline-flex min-h-10 items-center text-sm">
-                {h.managePlan}
-              </Link>
-            ) : null}
+            {/* Every plan needs the way to Plaćanje: Pro too switches, renews or cancels there. */}
+            <Link href={`${prefix}/dashboard/billing`} className="link mt-2 inline-flex min-h-10 items-center text-sm">
+              {h.managePlan}
+            </Link>
           </Figure>
         </dl>
 
