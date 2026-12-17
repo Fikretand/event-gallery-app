@@ -1063,6 +1063,18 @@ export interface Dict {
       checkoutTitle: string;         // heading of the embedded checkout dialog
       checkoutClose: string;
       checkoutFailed: string;        // back from 3D Secure etc. without a payment
+      cancelSubscription: string;
+      cancelTitle: string;
+      cancelBody: string;
+      cancelBodyNoDate: string;
+      cancelConfirm: string;
+      cancelKeep: string;
+      resumeSubscription: string;
+      cancelDone: string;
+      resumeDone: string;
+      cancelFailed: string;
+      cancelWorking: string;
+      updateCard: string;
       manageSubscription: string;
       manageHint: string;
       manageUnavailable: string;

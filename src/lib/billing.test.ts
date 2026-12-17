@@ -130,3 +130,14 @@ describe("hasPaidAccess", () => {
     expect(hasPaidAccess(null)).toBe(false);
   });
 });
+
+describe("whopErrorCode", () => {
+  it("reads Whop's refusal code from a request error", async () => {
+    const { whopErrorCode } = await import("@/lib/billing");
+    const error = new Error(
+      'Whop PATCH /memberships/mem_1 failed (400): {"error":{"type":"bad_request","message":"x","code":"variant_change_billing_engine_required"}}',
+    );
+    expect(whopErrorCode(error)).toBe("variant_change_billing_engine_required");
+    expect(whopErrorCode(new Error("network down"))).toBeNull();
+  });
+});

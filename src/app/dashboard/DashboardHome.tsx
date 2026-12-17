@@ -113,7 +113,7 @@ export async function DashboardHome({
             {/* A route handler that redirects off-site: a full page load, not a client navigation. */}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/api/billing/manage" className="btn btn-sm btn-secondary">
-              {d.billing.manageSubscription}
+              {d.billing.updateCard}
             </a>
           </div>
         ) : null}
